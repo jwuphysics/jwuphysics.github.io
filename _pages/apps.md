@@ -97,6 +97,10 @@ author_profile: true
     <span class="app-blurb">Educational arithmetic game for ~6 year old kids. Can log in to record high scores.</span>
   </li>
   <li>
+    <a class="app-name" href="/apps/gas-regulator/">The Gas Regulator</a>
+    <span class="app-blurb">A bathtub model for how galaxies set their metallicity.</span>
+  </li>
+  <li>
     <a class="app-name" href="/apps/geometric-grids/">Geometric Grids</a>
     <span class="app-blurb">A super simple grid coloring app.</span>
   </li>

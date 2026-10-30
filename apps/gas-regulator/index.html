@@ -242,9 +242,11 @@ em { font-style: italic; }
 h1 {
   font-family: var(--display); font-weight: 300; font-size: clamp(4.6rem, 12.4vw, 13.5rem);
   line-height: 0.84; letter-spacing: -0.045em; margin: 0 0 0 -0.04em;
+  container-type: inline-size;
 }
 h1 em { font-weight: 300; letter-spacing: -0.035em; }
-h1 .line { display: block; overflow: hidden; padding: 0.1em 0 0.14em; margin: -0.1em 0 -0.1em; }
+/* cap the size by the h1's own column width, so "regulator" never clips in the two-column masthead */
+h1 .line { display: block; overflow: hidden; padding: 0.1em 0 0.14em; margin: -0.1em 0 -0.1em; font-size: min(1em, 24cqi); }
 h1 .line:nth-child(2) { padding-left: 0.62em; }
 h1 .line > span { display: block; }
 html.js h1 .line > span { transform: translateY(108%); transition: transform 1500ms var(--ease-out); transition-delay: calc(120ms + var(--i) * 130ms); }
