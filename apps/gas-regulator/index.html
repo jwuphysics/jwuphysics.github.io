@@ -1,0 +1,1693 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Gas Regulator</title>
+<script>
+try { const t = localStorage.getItem('gr-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+document.documentElement.classList.add('js');
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,200..700;1,6..72,200..700&family=STIX+Two+Text:ital,wght@0,400..600;1,400..600&display=swap" rel="stylesheet">
+<style>
+/* ---------- tokens ---------- */
+:root {
+  --bg: #fbfaf6; --surface: #fbfaf6; --panel: #fefefc; --ink: #141413; --muted: #5e5d58; --faint: #9a988f; --rule: #e4e2da;
+  --inflow: #3a7bab; --hi: #2f5f9f; --lo: #bf6420; --mid: #bdbab0; --oiii: #1e7a62; --ha: #b33a4c; --star: #b07c14;
+  --sky: #f1efe8;
+  --shell: rgba(20, 20, 19, 0.035); --hair: rgba(20, 20, 19, 0.09); --hair-strong: rgba(20, 20, 19, 0.18); --tick: rgba(20, 20, 19, 0.2);
+  --metal-a: #f3f2ee; --metal-b: #e7e5df; --knob-a: #ffffff; --knob-b: #e9e7e1;
+  --glass: rgba(251, 250, 246, 0.72); --veil: rgba(251, 250, 246, 0.86);
+  --lip: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --ambient: 0 1px 1px rgba(20, 20, 19, 0.03), 0 24px 60px -32px rgba(20, 20, 19, 0.22);
+  --grain: 0.035;
+  --display: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --text: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --serif: "STIX Two Text", "Iowan Old Style", Georgia, serif;
+  --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --r: 22px; --bez: 5px;
+  --margin: 300px; --colgap: clamp(32px, 4.4vw, 72px);
+  --gutter: clamp(16px, 4.6vw, 72px);
+  --z-overlay: 30; --z-nav: 40; --z-grain: 50;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121211; --surface: #121211; --panel: #191918; --ink: #ebe9e2; --muted: #a3a097; --faint: #6b6962; --rule: #2a2a27;
+    --inflow: #8cc4ef; --hi: #7fb2ff; --lo: #f5a35a; --mid: #6d6b64; --oiii: #5fd6ae; --ha: #f2788a; --star: #f0c766;
+    --sky: #171716;
+    --shell: rgba(255, 255, 255, 0.035); --hair: rgba(255, 255, 255, 0.08); --hair-strong: rgba(255, 255, 255, 0.16); --tick: rgba(255, 255, 255, 0.2);
+    --metal-a: #222220; --metal-b: #1a1a19; --knob-a: #3b3b38; --knob-b: #262624;
+    --glass: rgba(18, 18, 17, 0.68); --veil: rgba(18, 18, 17, 0.88);
+    --lip: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --ambient: 0 24px 60px -30px rgba(0, 0, 0, 0.6);
+    --grain: 0.045;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121211; --surface: #121211; --panel: #191918; --ink: #ebe9e2; --muted: #a3a097; --faint: #6b6962; --rule: #2a2a27;
+  --inflow: #8cc4ef; --hi: #7fb2ff; --lo: #f5a35a; --mid: #6d6b64; --oiii: #5fd6ae; --ha: #f2788a; --star: #f0c766;
+  --sky: #171716;
+  --shell: rgba(255, 255, 255, 0.035); --hair: rgba(255, 255, 255, 0.08); --hair-strong: rgba(255, 255, 255, 0.16); --tick: rgba(255, 255, 255, 0.2);
+  --metal-a: #222220; --metal-b: #1a1a19; --knob-a: #3b3b38; --knob-b: #262624;
+  --glass: rgba(18, 18, 17, 0.68); --veil: rgba(18, 18, 17, 0.88);
+  --lip: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --ambient: 0 24px 60px -30px rgba(0, 0, 0, 0.6);
+  --grain: 0.045;
+  color-scheme: dark;
+}
+
+/* ---------- base ---------- */
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 96px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--text); font-size: 18px; line-height: 1.55; font-optical-sizing: auto;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  transition: background-color 700ms var(--ease), color 700ms var(--ease);
+}
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: var(--z-grain); pointer-events: none; opacity: var(--grain);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.atmos { display: none; }
+.page { position: relative; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 0 var(--gutter); }
+sub, sup { font-size: 0.72em; line-height: 0; }
+button, input { font: inherit; color: inherit; }
+a { color: inherit; }
+:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+::selection { background: color-mix(in srgb, var(--star) 30%, transparent); }
+.v { font-family: var(--serif); font-style: italic; }
+.v.c-in { color: var(--inflow); } .v.c-sf { color: var(--star); } .v.c-w { color: var(--ha); } .v.c-z { color: var(--oiii); }
+em { font-style: italic; }
+/* astronomical symbols drawn as masks, since no loaded font carries ★ or ⊙ */
+.g { display: inline-block; width: 0.46em; height: 0.46em; margin: 0 0.04em 0 0.03em; vertical-align: -0.2em;
+  background: currentColor; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.g-star { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 .8l2.7 6.1 6.6.6-5 4.4 1.5 6.5L10 15l-5.8 3.4 1.5-6.5-5-4.4 6.6-.6z'/%3E%3C/svg%3E"); }
+.g-sun { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3Ccircle cx='10' cy='10' r='2.3'/%3E%3C/svg%3E"); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- primitives ---------- */
+/* small-caps label */
+.eyebrow {
+  display: flex; align-items: center; gap: 12px; margin: 0 0 24px;
+  font: 500 10.5px/1 var(--mono); letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted);
+}
+.eyebrow i { width: 18px; height: 1.5px; background: var(--oiii); flex: none; }
+
+/* the one machined object on the page: an aluminium tray holding a paper core */
+.shell {
+  min-width: 0; padding: var(--bez); border-radius: var(--r);
+  background: linear-gradient(180deg, var(--metal-a), var(--metal-b));
+  box-shadow: 0 0 0 1px var(--hair), var(--lip), var(--ambient);
+}
+.core {
+  position: relative; height: 100%; border-radius: calc(var(--r) - var(--bez));
+  background: var(--panel); box-shadow: var(--lip), inset 0 0 0 1px var(--hair);
+}
+.btn {
+  display: inline-flex; align-items: center; gap: 18px; padding: 5px 5px 5px 22px; border-radius: 999px;
+  background: var(--ink); color: var(--bg); font: 450 14.5px/1 var(--sans); letter-spacing: -0.01em;
+  text-decoration: none; cursor: pointer; border: 0;
+  transition: transform 500ms var(--ease), background-color 500ms var(--ease), box-shadow 500ms var(--ease);
+}
+.btn:active { transform: scale(0.98); }
+.btn .ico {
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: color-mix(in srgb, var(--bg) 14%, transparent);
+  transition: transform 650ms var(--ease);
+}
+.btn .ico svg { width: 16px; height: 16px; }
+.btn:hover .ico { transform: translate(4px, -1px) scale(1.05); }
+.btn.down:hover .ico { transform: translate(2px, 3px) scale(1.05); }
+.btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--hair-strong); }
+.btn.ghost:hover { background: var(--shell); }
+.btn.ghost .ico { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); }
+
+/* scenarios as a segmented control */
+.chips { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 999px;
+  background: var(--shell); box-shadow: inset 0 0 0 1px var(--hair); }
+.chips button {
+  border: 0; border-radius: 999px; padding: 7px 15px; font: 450 13px/1.2 var(--sans); letter-spacing: -0.005em; cursor: pointer;
+  color: var(--muted); background: transparent; white-space: nowrap;
+  transition: background-color 500ms var(--ease), color 500ms var(--ease), box-shadow 500ms var(--ease), transform 450ms var(--ease);
+}
+.chips button:hover { color: var(--ink); }
+.chips button:active { transform: scale(0.97); }
+.chips button[aria-pressed="true"] { background: var(--panel); color: var(--ink);
+  box-shadow: 0 0 0 1px var(--hair), 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 14px -8px rgba(0, 0, 0, 0.25); }
+
+/* ---------- island nav ---------- */
+.island {
+  position: fixed; z-index: var(--z-nav); top: calc(env(safe-area-inset-top, 0px) + 16px); left: 0; right: 0;
+  margin: 0 auto; width: max-content; max-width: calc(100% - 32px);
+  display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 999px;
+  background: var(--glass); -webkit-backdrop-filter: blur(20px) saturate(140%); backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: 0 0 0 1px var(--hair), var(--ambient);
+  overflow: hidden;
+}
+/* reading progress, drawn as a hairline along the island's lower lip */
+@supports (animation-timeline: scroll()) {
+  .island::after {
+    content: ""; position: absolute; left: 22px; right: 22px; bottom: 0; height: 1px; background: var(--ink); opacity: 0.55;
+    transform-origin: left; transform: scaleX(0);
+    animation: progress auto linear both; animation-timeline: scroll(root);
+  }
+  @keyframes progress { to { transform: scaleX(1); } }
+}
+.brand { display: flex; align-items: center; gap: 10px; padding: 3px 14px 3px 4px; text-decoration: none;
+  font: italic 400 17px/1 var(--display); letter-spacing: -0.01em; white-space: nowrap; }
+.brand svg { width: 30px; height: 30px; color: var(--ink); flex: none; transition: transform 1200ms var(--ease); }
+.brand:hover svg { transform: rotate(-60deg); }
+.island-links { display: flex; gap: 0; padding: 0 4px; }
+.island-links a {
+  position: relative; padding: 9px 13px; border-radius: 999px; font: 450 13px/1 var(--sans); color: var(--muted); text-decoration: none;
+  transition: color 450ms var(--ease);
+}
+.island-links a::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%;
+  background: var(--ink); transform: scale(0); transition: transform 600ms var(--ease); }
+.island-links a:hover { color: var(--ink); }
+.island-links a[aria-current="true"] { color: var(--ink); }
+.island-links a[aria-current="true"]::after { transform: scale(1); }
+.round {
+  position: relative; width: 38px; height: 38px; border: 0; border-radius: 50%; display: grid; place-items: center; flex: none;
+  cursor: pointer; background: transparent; box-shadow: inset 0 0 0 1px var(--hair);
+  transition: transform 500ms var(--ease), background-color 450ms var(--ease);
+}
+.round:hover { background: var(--shell); }
+.round:active { transform: scale(0.94); }
+.round svg { width: 17px; height: 17px; transition: transform 700ms var(--ease); }
+.round:hover svg { transform: rotate(-18deg); }
+.i-sun { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .i-sun { display: block; }
+  :root:not([data-theme="light"]) .i-moon { display: none; }
+}
+:root[data-theme="dark"] .i-sun { display: block; }
+:root[data-theme="dark"] .i-moon { display: none; }
+.burger { background: var(--ink); color: var(--bg); box-shadow: none; }
+.burger:hover { background: var(--ink); }
+.burger span {
+  position: absolute; left: 13px; right: 13px; top: 50%; height: 1.25px; margin-top: -0.625px; border-radius: 2px;
+  background: currentColor; transition: transform 650ms var(--ease);
+}
+.burger span:first-child { transform: translateY(-3px); }
+.burger span:last-child { transform: translateY(3px); }
+.burger[aria-expanded="true"] span:first-child { transform: rotate(45deg); }
+.burger[aria-expanded="true"] span:last-child { transform: rotate(-45deg); }
+
+/* ---------- menu overlay ---------- */
+.menu {
+  position: fixed; inset: 0; z-index: var(--z-overlay); overflow-y: auto;
+  display: flex; flex-direction: column; justify-content: center; gap: clamp(40px, 7vh, 72px);
+  padding: 120px var(--gutter) 48px; background: var(--veil);
+  -webkit-backdrop-filter: blur(40px) saturate(130%); backdrop-filter: blur(40px) saturate(130%);
+  opacity: 0; visibility: hidden; transition: opacity 700ms var(--ease), visibility 0s 700ms;
+}
+.menu.open { opacity: 1; visibility: visible; transition: opacity 700ms var(--ease), visibility 0s 0s; }
+.menu-links { display: flex; flex-direction: column; max-width: 1440px; width: 100%; margin: 0 auto; counter-reset: m; }
+.menu-links a { display: block; text-decoration: none; overflow: hidden; padding: 0.04em 0 0.08em; border-top: 1px solid var(--hair); counter-increment: m; }
+.menu-links a:last-child { border-bottom: 1px solid var(--hair); }
+.menu-links .t {
+  display: flex; align-items: baseline; gap: clamp(16px, 3vw, 48px);
+  font-family: var(--display); font-weight: 300; font-size: clamp(2.8rem, 8.4vw, 7.4rem); line-height: 1.04; letter-spacing: -0.03em;
+  transform: translateY(105%); opacity: 0; transition: transform 1000ms var(--ease-out), opacity 900ms var(--ease-out);
+}
+.menu-links .t::before { content: counter(m, decimal-leading-zero); font: 400 11px/1 var(--mono); letter-spacing: 0.16em; color: var(--faint); transform: translateY(-0.4em); }
+.menu-links .h { display: inline-block; transition: transform 700ms var(--ease), font-style 0s; }
+.menu-links a:hover .h { transform: translateX(0.12em); font-style: italic; }
+.menu.open .t { transform: none; opacity: 1; transition-delay: calc(140ms + var(--i) * 70ms); }
+.menu-scen { max-width: 1440px; width: 100%; margin: 0 auto; opacity: 0; transform: translateY(24px);
+  transition: transform 1000ms var(--ease-out), opacity 900ms var(--ease-out); }
+.menu.open .menu-scen { opacity: 1; transform: none; transition-delay: 380ms; }
+.menu-scen .eyebrow { margin-bottom: 16px; }
+
+/* ---------- hero ---------- */
+.hero { padding: clamp(132px, 17vh, 200px) 0 0; }
+.masthead {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); gap: 40px var(--colgap); align-items: end;
+  min-height: calc(86svh - clamp(132px, 17vh, 200px));
+  padding-bottom: clamp(56px, 8vh, 96px);
+}
+h1 {
+  font-family: var(--display); font-weight: 300; font-size: clamp(4.6rem, 12.4vw, 13.5rem);
+  line-height: 0.84; letter-spacing: -0.045em; margin: 0 0 0 -0.04em;
+}
+h1 em { font-weight: 300; letter-spacing: -0.035em; }
+h1 .line { display: block; overflow: hidden; padding: 0.1em 0 0.14em; margin: -0.1em 0 -0.1em; }
+h1 .line:nth-child(2) { padding-left: 0.62em; }
+h1 .line > span { display: block; }
+html.js h1 .line > span { transform: translateY(108%); transition: transform 1500ms var(--ease-out); transition-delay: calc(120ms + var(--i) * 130ms); }
+html.ready h1 .line > span { transform: none; }
+.standfirst { padding-bottom: 0.5em; }
+.kicker { margin: 0; font: italic 400 clamp(1.45rem, 2.1vw, 1.9rem)/1.22 var(--display); letter-spacing: -0.012em; max-width: 22ch; }
+.lede { margin: 20px 0 0; max-width: 40ch; color: var(--muted); font-size: 17px; line-height: 1.6; }
+.cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 34px; }
+
+/* the hero plate: figure on paper, notes in the margin */
+.live { padding-top: 22px; border-top: 1px solid var(--ink); }
+.live .core {
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--margin); column-gap: var(--colgap);
+  grid-template-areas: "title title" "plot sub" "plot key" "plot follow" "replay ." "terms terms";
+  grid-template-rows: auto auto auto 1fr auto auto;
+}
+.live h2 { grid-area: title; margin: 0 0 clamp(20px, 2.4vw, 32px); font-family: var(--display); font-weight: 300; font-size: clamp(2rem, 3.4vw, 3.2rem); line-height: 1; letter-spacing: -0.025em; }
+.live .sub { grid-area: sub; margin: 4px 0 0; font-size: 15px; line-height: 1.55; color: var(--muted); }
+#cvD { grid-area: plot; display: block; width: 100%; aspect-ratio: 1 / 0.5; }
+.live .legend { grid-area: key; margin-top: 22px; }
+.live .replay { grid-area: replay; }
+.live .follow { grid-area: follow; align-self: end; }
+.live .terms { grid-area: terms; }
+#cvD, figure.plot canvas.life { cursor: ew-resize; touch-action: pan-y; }
+
+/* key: one line per series, in the margin */
+.legend { display: flex; flex-direction: column; gap: 7px; font-size: 14px; line-height: 1.3; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 10px; }
+.legend svg { width: 22px; height: 8px; flex: none; overflow: visible; }
+figure.plot .legend { flex-direction: row; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; margin-top: 12px; }
+
+.replay {
+  display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; align-items: center; gap: 18px; margin-top: 18px; padding: 0 0 0 52px;
+  font-size: 14px; color: var(--muted);
+}
+.replay label { flex: none; font-style: italic; }
+.replay input { --c: var(--ink); }
+.replay output { min-width: 13em; text-align: right; font: 400 11.5px var(--mono); letter-spacing: 0.02em; font-variant-numeric: tabular-nums lining-nums; color: var(--ink); }
+.follow { margin: 26px 0 0; padding-top: 14px; border-top: 1px solid var(--hair); font-size: 14.5px; line-height: 1.55; color: var(--muted); }
+.follow b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums lining-nums; }
+
+/* equations at this moment: a booktabs table */
+.terms { margin-top: clamp(32px, 4vw, 48px); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.terms summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; cursor: pointer;
+  font: 500 10.5px/1 var(--mono); letter-spacing: 0.22em; text-transform: uppercase; }
+.terms summary::-webkit-details-marker { display: none; }
+.terms .plus { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  box-shadow: inset 0 0 0 1px var(--hair-strong); transition: rotate 650ms var(--ease), scale 650ms var(--ease), background-color 450ms var(--ease); }
+.terms .plus svg { width: 14px; height: 14px; }
+.terms summary:hover .plus { scale: 1.06; background: var(--shell); }
+.terms[open] .plus { rotate: 45deg; }
+.terms[open] > :not(summary) { animation: rise 800ms var(--ease-out); }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+.state { margin: 0; padding: 14px 0; border-top: 1px solid var(--hair-strong); font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums lining-nums; }
+.eqs { display: grid; grid-template-columns: 13rem minmax(0, 1fr); padding-bottom: 8px; }
+.eqname, .eqbody { border-top: 1px solid var(--hair); padding: 18px 0; }
+.eqname { display: flex; align-items: center; align-self: stretch; gap: 12px; padding: 22px 24px 0 0;
+  font: 500 10.5px/1 var(--mono); letter-spacing: 0.18em; text-transform: uppercase; white-space: nowrap; align-items: flex-start; }
+.eqname i { width: 18px; height: 1.5px; flex: none; margin-top: 4px; }
+.eqname i.c-in { background: var(--inflow); } .eqname i.c-sf { background: var(--star); } .eqname i.c-w { background: var(--ha); }
+.eqname i.c-g { background: var(--ink); } .eqname i.c-z { background: var(--oiii); }
+.eqbody { min-width: 0; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 4px var(--colgap); }
+.sym { font-family: var(--serif); font-size: 19px; line-height: 1.45; }
+.num { font: 400 12.5px/1.75 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 3px; }
+.num .ch { display: inline-block; margin-right: 0.15em; }
+.num b { color: var(--ink); font-weight: 500; font-size: 13.5px; }
+.num .u { white-space: nowrap; }
+.note { grid-column: 2; grid-row: 1 / span 2; margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted); max-width: 52ch; }
+
+/* ---------- sections ---------- */
+.section { padding: clamp(112px, 14vw, 200px) 0 0; }
+.section:last-child { padding-bottom: clamp(96px, 12vw, 168px); }
+.sec-head {
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0 var(--colgap);
+  margin-bottom: clamp(48px, 6vw, 96px);
+}
+.sec-head > div { grid-column: 1 / -1; }
+.sec-head h2 { margin: 0; max-width: 13ch; font-family: var(--display); font-weight: 300; font-size: clamp(3rem, 7.4vw, 7.6rem); line-height: 0.9; letter-spacing: -0.04em; }
+.sec-head h2 em { font-weight: 300; }
+.caption, .intro { grid-column: 6 / -1; margin: clamp(20px, 2.4vw, 36px) 0 0; }
+.caption { font-size: clamp(1.18rem, 1.6vw, 1.48rem); line-height: 1.46; letter-spacing: -0.008em; max-width: 46ch; min-height: 6em; }
+.caption b { font-weight: 500; font-variant-numeric: tabular-nums lining-nums; padding: 0 0.08em;
+  background: linear-gradient(transparent 88%, var(--oiii) 0); }
+.intro { font-size: clamp(1.12rem, 1.45vw, 1.32rem); line-height: 1.55; max-width: 46ch; color: var(--muted); }
+
+/* ---------- the relations plate ---------- */
+.scen { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 14px 28px;
+  padding: 16px 0; margin-bottom: clamp(28px, 3vw, 44px); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--hair); }
+.scen .eyebrow { margin: 0; }
+.preset-note { margin: 0; max-width: 64ch; min-height: 3.1em; display: flex; align-items: center; font-size: 15px; line-height: 1.5; font-style: italic; color: var(--muted); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 316px; gap: var(--colgap); align-items: start; }
+.layout > .bento { grid-column: 1; grid-row: 1; }
+.layout > .console { grid-column: 2; grid-row: 1; }
+
+/* ---------- console: the instrument ---------- */
+.console { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 84px); }
+.console .core { height: auto; max-height: calc(100dvh - 104px); overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px 14px; scrollbar-width: none; }
+.console .core::-webkit-scrollbar { display: none; }
+.group { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--hair); }
+.group:first-child { margin-top: 0; border-top: 0; }
+.group h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font: 500 10px/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+.group h2 i { width: 14px; height: 1.5px; background: var(--c); flex: none; }
+.ctl { position: relative; padding: 6px 0 0; }
+.ctl-head { display: flex; align-items: baseline; gap: 4px; font-size: 15px; line-height: 1.3; }
+.ctl-head label { min-width: 0; }
+.ctl-head .sym { font-family: var(--serif); font-style: italic; font-weight: 400; color: var(--faint); margin-left: 6px; font-size: 14.5px; }
+.ctl-head output { margin-left: auto; font: 400 11.5px var(--mono); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; color: var(--ink); }
+.info {
+  flex: none; align-self: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center;
+  background: transparent; color: var(--faint); cursor: help; transition: color 400ms var(--ease), background-color 400ms var(--ease);
+}
+.info svg { width: 14px; height: 14px; }
+.info:hover, .tip-open .info { color: var(--ink); background: var(--shell); }
+.tip {
+  position: absolute; z-index: 1; left: -10px; right: -10px; top: 32px; margin: 0; padding: 11px 14px; border-radius: 12px;
+  background: var(--ink); color: var(--bg); font-size: 14px; line-height: 1.45;
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.5);
+  opacity: 0; transform: translateY(-6px) scale(0.98); transform-origin: top left; pointer-events: none;
+  transition: opacity 350ms var(--ease), transform 500ms var(--ease);
+}
+.ctl:has(.info:hover) .tip, .ctl:has(.info:focus-visible) .tip, .ctl.tip-open .tip { opacity: 1; transform: none; }
+.group:last-child .ctl:last-child .tip { top: auto; bottom: calc(100% - 2px); transform-origin: bottom left; }
+
+/* graduated slider: a hairline scale with a machined knob */
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; margin: 2px 0 0; cursor: pointer; --p: 50%; --c: var(--ink); }
+.ctl input[type=range] { height: 24px; }
+input[type=range]::-webkit-slider-runnable-track {
+  height: 9px; border-radius: 0;
+  background:
+    linear-gradient(var(--c), var(--c)) 0 50% / var(--p) 1.5px no-repeat,
+    linear-gradient(var(--hair-strong), var(--hair-strong)) 0 50% / 100% 1px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) 100% 50% / 1px 100% no-repeat,
+    repeating-linear-gradient(to right, var(--tick) 0 1px, transparent 1px 10%) 0 50% / 100% 5px no-repeat,
+    repeating-linear-gradient(to right, var(--tick) 0 1px, transparent 1px 50%) 0 50% / 100% 100% no-repeat;
+}
+input[type=range]::-moz-range-track {
+  height: 9px;
+  background:
+    linear-gradient(var(--hair-strong), var(--hair-strong)) 0 50% / 100% 1px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) 100% 50% / 1px 100% no-repeat,
+    repeating-linear-gradient(to right, var(--tick) 0 1px, transparent 1px 10%) 0 50% / 100% 5px no-repeat,
+    repeating-linear-gradient(to right, var(--tick) 0 1px, transparent 1px 50%) 0 50% / 100% 100% no-repeat;
+}
+input[type=range]::-moz-range-progress { height: 1.5px; background: var(--c); }
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 15px; height: 15px; margin-top: -3px; border-radius: 50%;
+  background: radial-gradient(circle, var(--c) 0 1.6px, transparent 2.2px), linear-gradient(180deg, var(--knob-a), var(--knob-b));
+  box-shadow: 0 0 0 1px var(--hair-strong), 0 1px 1px rgba(0, 0, 0, 0.08), 0 5px 12px -5px rgba(0, 0, 0, 0.4);
+  transition: transform 450ms var(--ease);
+}
+input[type=range]::-moz-range-thumb {
+  width: 15px; height: 15px; border: 0; border-radius: 50%;
+  background: radial-gradient(circle, var(--c) 0 1.6px, transparent 2.2px), linear-gradient(180deg, var(--knob-a), var(--knob-b));
+  box-shadow: 0 0 0 1px var(--hair-strong), 0 1px 1px rgba(0, 0, 0, 0.08), 0 5px 12px -5px rgba(0, 0, 0, 0.4);
+  transition: transform 450ms var(--ease);
+}
+input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.08); }
+input[type=range]:active::-webkit-slider-thumb { transform: scale(1.22); }
+input[type=range]:active::-moz-range-thumb { transform: scale(1.22); }
+input[type=range]:focus-visible { outline: none; }
+input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 1px var(--c), 0 0 0 5px color-mix(in srgb, var(--c) 22%, transparent); }
+input[type=range]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 1px var(--c), 0 0 0 5px color-mix(in srgb, var(--c) 22%, transparent); }
+
+/* ---------- small multiples: four figures on one plate, divided by hairlines ---------- */
+.bento { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+figure.plot { margin: 0; position: relative; padding: 0 clamp(20px, 2.2vw, 36px) clamp(28px, 3vw, 44px) 0; }
+#figB, #figC { padding-right: 0; padding-left: clamp(20px, 2.2vw, 36px); border-left: 1px solid var(--hair-strong); }
+#figD, #figC { padding-top: clamp(28px, 3vw, 44px); padding-bottom: 0; border-top: 1px solid var(--hair-strong); }
+/* registration mark where the four plates meet */
+#figA::after { content: ""; position: absolute; right: -8px; bottom: -8px; width: 15px; height: 15px; z-index: 1;
+  background: linear-gradient(var(--ink), var(--ink)) 50% 50% / 1px 100% no-repeat, linear-gradient(var(--ink), var(--ink)) 50% 50% / 100% 1px no-repeat;
+  -webkit-mask: radial-gradient(circle, transparent 3px, #000 3.5px); mask: radial-gradient(circle, transparent 3px, #000 3.5px); }
+figure.plot .core { display: flex; flex-direction: column; padding: 0; background: none; box-shadow: none; border-radius: 0; }
+figure.plot h3, .note-card h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(1.45rem, 1.9vw, 1.85rem); line-height: 1.05; letter-spacing: -0.02em; }
+figure.plot .sub { margin: 8px 0 16px; font-size: 14.5px; line-height: 1.5; color: var(--muted); max-width: 54ch; }
+figure.plot canvas { display: block; width: 100%; aspect-ratio: 1 / 0.82; touch-action: manipulation; }
+#cvC { aspect-ratio: 1 / 0.82; }
+#cvScan { aspect-ratio: auto; height: 78px; margin-top: 10px; cursor: ew-resize; touch-action: none; }
+.foot { padding-top: 14px; }
+.cbar { font-size: 13px; font-style: italic; color: var(--muted); max-width: 340px; }
+.cbar .bar { height: 3px; background: linear-gradient(to right, var(--lo), var(--mid), var(--hi)); }
+.cbar .ends { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.switch { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; color: var(--muted); }
+.switch input {
+  -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 28px; height: 16px; margin: 0; border-radius: 999px;
+  cursor: pointer; background: var(--hair-strong); transition: background-color 450ms var(--ease);
+}
+.switch input::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
+  background: linear-gradient(180deg, var(--knob-a), var(--knob-b)); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform 550ms var(--ease);
+}
+.switch input:checked { background: var(--ink); }
+.switch input:checked::after { transform: translateX(12px); }
+.alpha-row { display: flex; align-items: center; gap: 14px; margin-top: 2px; font-size: 14px; }
+.alpha-row label { font-family: var(--serif); font-style: italic; font-size: 18px; }
+.alpha-row input { flex: 1; --c: var(--oiii); }
+.alpha-row output { min-width: 3.2em; font: 400 11.5px var(--mono); font-variant-numeric: tabular-nums; }
+.alpha-row button {
+  border: 0; border-radius: 999px; padding: 6px 13px; font: 450 12.5px/1.2 var(--sans); white-space: nowrap; cursor: pointer;
+  background: transparent; box-shadow: inset 0 0 0 1px var(--hair-strong); transition: opacity 400ms var(--ease), transform 400ms var(--ease), background-color 400ms var(--ease);
+}
+.alpha-row button:hover:not(:disabled) { background: var(--shell); }
+.alpha-row button:active { transform: scale(0.97); }
+.alpha-row button:disabled { opacity: 0.35; cursor: default; }
+.fine { margin: 10px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--faint); }
+#figC .fine { font-style: italic; color: var(--muted); margin: -6px 0 16px; max-width: 54ch; }
+.fine a { color: var(--muted); }
+
+/* ---------- model notes: essay, sidenotes and colophon ---------- */
+.notes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); grid-template-rows: auto 1fr auto; gap: 0 clamp(40px, 6vw, 112px); }
+.note-card .core { padding: 0; background: none; box-shadow: none; border-radius: 0; }
+.n1 { grid-column: 1; grid-row: 1 / span 2; }
+.n2 { grid-column: 2; grid-row: 1; }
+.n3 { grid-column: 2; grid-row: 2; margin-top: 36px; }
+.n4 { grid-column: 1 / -1; grid-row: 3; margin-top: clamp(72px, 9vw, 128px); }
+.n1 h3 { font-weight: 300; font-size: clamp(2rem, 3vw, 2.8rem); letter-spacing: -0.025em; }
+.n1 p { font-size: 19px; line-height: 1.62; max-width: 62ch; }
+.note-card p { margin: 16px 0 0; font-size: 18px; line-height: 1.62; max-width: 62ch; }
+/* sidenotes */
+.n2 .core, .n3 .core { padding-top: 14px; border-top: 1px solid var(--hair-strong); }
+.n2 h3, .n3 h3, .n4 h3 { font: 500 10.5px/1.3 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+.n2 p, .n3 p { margin-top: 10px; font-size: 15px; line-height: 1.58; color: var(--muted); }
+/* colophon */
+.n4 .core { padding-top: 16px; border-top: 1px solid var(--ink); }
+.n4 .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--colgap); }
+.n4 p { font-size: 15.5px; line-height: 1.6; color: var(--muted); }
+/* display equations, numbered at the right margin */
+.eq {
+  margin: 32px 0 8px; padding: 22px 0; overflow-x: auto; counter-reset: eq;
+  border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair);
+  font-family: var(--serif); font-size: 19px; line-height: 2.1;
+  font-variant-numeric: lining-nums;
+}
+.eq div { position: relative; white-space: nowrap; padding: 0 4em 0 clamp(0px, 2vw, 32px); counter-increment: eq; }
+.eq div::after { content: "(" counter(eq) ")"; position: absolute; right: 0; top: 0; font: 400 12px/2.6 var(--mono); color: var(--faint); }
+.refs { color: var(--muted); font-size: 14.5px !important; }
+.refs a, .fine a {
+  color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+  text-decoration-color: var(--hair-strong); transition: color 400ms var(--ease), text-decoration-color 400ms var(--ease);
+}
+.refs a:hover, .fine a:hover { color: var(--ink); text-decoration-color: var(--ink); }
+
+/* ---------- entry choreography ---------- */
+html.js .reveal {
+  opacity: 0; transform: translate3d(0, 40px, 0);
+  transition: opacity 1100ms var(--ease-out), transform 1300ms var(--ease-out), filter 1100ms var(--ease-out);
+  transition-delay: var(--d, 0ms);
+}
+html.js .reveal.soft { filter: blur(8px); }
+html.js .reveal.in { opacity: 1; transform: none; filter: none; }
+
+/* ---------- responsive ---------- */
+@media (max-width: 1260px) {
+  .bento { grid-template-columns: minmax(0, 1fr); }
+  #figA, #figB, #figC, #figD { padding: clamp(28px, 3vw, 44px) 0; border-left: 0; border-top: 1px solid var(--hair-strong); }
+  #figA { padding-top: 0; border-top: 0; }
+  #figA::after { display: none; }
+}
+@media (max-width: 1100px) {
+  :root { --margin: 240px; }
+  .masthead { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .caption, .intro { grid-column: 3 / -1; }
+}
+@media (max-width: 1020px) {
+  .layout { display: flex; flex-direction: column; gap: 0; }
+  .bento { display: contents; }
+  .console { position: static; order: 2; margin: 8px 0 clamp(28px, 4vw, 44px); width: 100%; }
+  .console .core { max-height: none; overflow: visible; }
+  #figA { order: 1; } #figD { order: 3; } #figB { order: 4; } #figC { order: 5; }
+  #figA { padding-bottom: clamp(28px, 3vw, 44px); }
+  .live .core { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "sub" "plot" "replay" "key" "follow" "terms"; grid-template-rows: none; }
+  .live .sub { margin: 0 0 20px; max-width: 60ch; }
+  .live .legend { flex-direction: row; flex-wrap: wrap; gap: 6px 18px; margin-top: 20px; }
+  .replay { padding-left: 0; }
+  .scen { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 820px) {
+  .island-links { display: none; }
+  .notes { grid-template-columns: minmax(0, 1fr); }
+  .n1, .n2, .n3, .n4 { grid-column: 1; grid-row: auto; }
+  .n2 { margin-top: 48px; }
+  .n4 .cols { grid-template-columns: minmax(0, 1fr); }
+  .caption, .intro { grid-column: 1 / -1; }
+  .eqs { grid-template-columns: minmax(0, 1fr); }
+  .eqname { padding: 18px 0 0; }
+  .eqbody { border-top: 0; padding-top: 10px; grid-template-columns: minmax(0, 1fr); }
+  .note { grid-column: 1; grid-row: auto; margin-top: 4px; }
+  #cvD { aspect-ratio: 1 / 0.72; }
+}
+@media (max-width: 640px) {
+  :root { --r: 18px; }
+  body { font-size: 17px; }
+  .hero { padding-top: 112px; }
+  h1 .line:nth-child(2) { padding-left: 0.3em; }
+  .masthead { padding-bottom: 48px; }
+  .eqname:first-child { padding-top: 4px; }
+  .sym { font-size: 17.5px; }
+  .eq { font-size: 17px; }
+  .replay { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
+  .replay input { grid-column: 1 / -1; grid-row: 2; }
+  .replay output { min-width: 0; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .brand span { display: none; }
+  .brand { padding-right: 6px; }
+  .note-card p, .n1 p { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.js .reveal, html.js h1 .line > span, .menu .t, .menu-scen { transition: none !important; transform: none !important; opacity: 1 !important; filter: none !important; }
+  .terms[open] > :not(summary) { animation: none; }
+}
+.live .core { padding: 0; background: none; box-shadow: none; border-radius: 0; }
+.masthead { align-content: end; }
+</style>
+</head>
+<body>
+<header class="island" id="island">
+  <a class="brand" href="#top" aria-label="Gas regulator, back to top">
+    <svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true">
+      <circle cx="15" cy="15" r="13.5" opacity="0.35"/>
+      <ellipse cx="15" cy="15" rx="13.5" ry="5.2" transform="rotate(-24 15 15)"/>
+      <circle cx="15" cy="15" r="2.6" fill="currentColor" stroke="none"/>
+    </svg>
+    <span>Gas regulator</span>
+  </a>
+  <nav class="island-links" aria-label="Sections">
+    <a href="#galaxy">Galaxy</a>
+    <a href="#relations">Relations</a>
+    <a href="#model">Model</a>
+  </nav>
+  <button type="button" class="round" id="themeBtn" aria-label="Switch theme">
+    <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+  </button>
+  <button type="button" class="round burger" id="menuBtn" aria-expanded="false" aria-controls="menu" aria-label="Open menu"><span></span><span></span></button>
+</header>
+
+<div class="menu" id="menu" aria-hidden="true" inert>
+  <nav class="menu-links" aria-label="Sections">
+    <a href="#galaxy" style="--i:0"><span class="t"><span class="h">One galaxy</span></span></a>
+    <a href="#relations" style="--i:1"><span class="t"><span class="h">The relations</span></span></a>
+    <a href="#model" style="--i:2"><span class="t"><span class="h">How it works</span></span></a>
+  </nav>
+  <div class="menu-scen">
+    <p class="eyebrow"><i></i>Jump to a scenario</p>
+    <div class="chips" id="menuPresets" role="group" aria-label="Scenarios"></div>
+  </div>
+</div>
+
+<div class="atmos" aria-hidden="true"></div>
+<div class="page" id="page">
+<div class="wrap">
+
+  <section class="hero" id="top" data-nav="galaxy">
+    <div class="masthead">
+      <h1><span class="line"><span style="--i:0">The gas</span></span><span class="line"><span style="--i:1"><em>regulator</em></span></span></h1>
+      <div class="standfirst">
+      <p class="kicker reveal soft" style="--d:350ms">A bathtub model for how galaxies set their metallicity.</p>
+      <p class="lede reveal soft" style="--d:450ms">Gas from the cosmic web pours into every galaxy, star formation and winds drain it away, and each generation of stars returns fresh metals to whatever gas is left. Adjust these taps, and the star formation rate emerges as a hidden third axis of the mass–metallicity relation.</p>
+      <div class="cta-row reveal" style="--d:550ms">
+        <a class="btn down" href="#relations">Explore the relations<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10M17 9v8H9"/></svg></span></a>
+        <a class="btn ghost" href="#model">How it works<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></span></a>
+      </div>
+      </div>
+    </div>
+
+    <section class="live reveal" id="galaxy" style="--d:300ms" aria-labelledby="lifeTitle">
+      <div class="core">
+        <h2 id="lifeTitle">The life of one galaxy</h2>
+        <p class="sub">Each surge of inflow lifts the star formation rate and dilutes the gas with pristine material. Dashed lines trace the same halo fed smoothly; drag across the plot to move through its history.</p>
+        <canvas id="cvD" role="img" aria-label="Time series of inflow rate, star formation rate and metallicity for the selected galaxy."></canvas>
+        <div class="legend">
+          <span><svg viewBox="0 0 22 8"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--inflow)" stroke-width="1.6"/></svg>Inflow Φ</span>
+          <span><svg viewBox="0 0 22 8"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--star)" stroke-width="2"/></svg>Star formation Ψ</span>
+          <span><svg viewBox="0 0 22 8"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--oiii)" stroke-width="2"/></svg>12 + log(O/H)</span>
+          <span><svg viewBox="0 0 22 8"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--faint)" stroke-width="1.4" stroke-dasharray="4 3"/></svg>Smooth inflow</span>
+        </div>
+        <div class="replay">
+          <label for="scrub">Move through its history</label>
+          <input type="range" id="scrub" min="0" max="1000" value="1000">
+          <output id="clock">t = 0 Gyr</output>
+        </div>
+        <p class="follow" id="follow"></p>
+        <details class="terms">
+          <summary><span>The equations at this moment</span><span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg></span></summary>
+          <p class="state" id="state"></p>
+          <div class="eqs" id="eqs"></div>
+        </details>
+      </div>
+    </section>
+  </section>
+
+  <section class="section" id="relations" data-nav="relations" aria-labelledby="relTitle">
+    <div class="sec-head">
+      <div class="reveal soft">
+        <h2 id="relTitle">Star formation, the <em>hidden</em> third axis</h2>
+      </div>
+      <p class="caption reveal soft" id="caption" style="--d:150ms" aria-live="polite"></p>
+    </div>
+
+    <div class="scen reveal">
+      <p class="eyebrow"><i></i>Scenarios</p>
+      <div class="chips" id="presets" role="group" aria-label="Scenarios"></div>
+      <p class="preset-note" id="presetNote"></p>
+    </div>
+
+    <div class="layout">
+      <aside class="console shell reveal" aria-label="Model parameters">
+        <div class="core">
+          <div id="groups"></div>
+        </div>
+      </aside>
+
+      <main class="bento">
+        <figure class="plot reveal" id="figA">
+          <div class="core">
+            <h3>Mass–metallicity relation</h3>
+            <p class="sub">Each dot is a galaxy, colored by how its star formation rate compares with others of the same mass; tap one to follow its history above.</p>
+            <canvas id="cvA" role="img" aria-label="Scatter plot of gas-phase metallicity against stellar mass, colored by star formation rate offset."></canvas>
+            <div class="foot">
+              <div class="cbar"><div class="bar"></div><div class="ends"><span>Below the main sequence</span><span>Above it</span></div></div>
+              <div class="legend">
+                <span><svg viewBox="0 0 22 8"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--hi)" stroke-width="2.4"/></svg>Most star-forming third</span>
+                <span><svg viewBox="0 0 22 8"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--lo)" stroke-width="2.4"/></svg>Least star-forming third</span>
+                <span><svg viewBox="0 0 22 8"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--ink)" stroke-width="1.4" stroke-dasharray="4 3"/></svg>Same halos, smooth inflow</span>
+                <label class="switch"><input type="checkbox" id="showObs" checked>SDSS fit (Curti et al. 2020)</label>
+              </div>
+            </div>
+          </div>
+        </figure>
+
+        <figure class="plot reveal" id="figB" style="--d:120ms">
+          <div class="core">
+            <h3>Fundamental metallicity relation</h3>
+            <p class="sub">Here the same galaxies are plotted against μ<sub>α</sub> = log M<span class="g g-star"><span class="sr">⋆</span></span> − α log SFR. The curve below traces the scatter as a function of α, and the α that minimizes it defines the FMR.</p>
+            <canvas id="cvB" role="img" aria-label="Metallicity against the combination of stellar mass and star formation rate that minimises scatter."></canvas>
+            <canvas id="cvScan" role="img" aria-label="Scatter about the relation as a function of alpha. Drag to choose alpha."></canvas>
+            <div class="foot">
+              <div class="alpha-row">
+                <label for="alpha">α</label>
+                <input type="range" id="alpha" min="0" max="1.2" step="0.01" value="0.3">
+                <output id="alphaOut">0.30</output>
+                <button type="button" id="alphaBest" disabled>Use best fit</button>
+              </div>
+              <p class="fine">Ticks on the curve mark α = 0.32 (<a href="https://scixplorer.org/abs/2010MNRAS.408.2115M/abstract" target="_blank" rel="noopener">Mannucci et al. 2010</a>) and 0.66 (<a href="https://scixplorer.org/abs/2013ApJ...765..140A/abstract" target="_blank" rel="noopener">Andrews &amp; Martini 2013</a>).</p>
+            </div>
+          </div>
+        </figure>
+
+        <figure class="plot reveal" id="figD">
+          <div class="core">
+            <h3>The life of one galaxy</h3>
+            <p class="sub">The galaxy from the top of the page, redrawn as you change the parameters. Drag across the plot to move through its history.</p>
+            <canvas id="cvD2" class="life" role="img" aria-label="Time series of inflow rate, star formation rate and metallicity for the selected galaxy."></canvas>
+            <div class="foot">
+            <div class="legend">
+              <span><svg viewBox="0 0 22 8"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--inflow)" stroke-width="1.6"/></svg>Inflow Φ</span>
+              <span><svg viewBox="0 0 22 8"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--star)" stroke-width="2"/></svg>Star formation Ψ</span>
+              <span><svg viewBox="0 0 22 8"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--oiii)" stroke-width="2"/></svg>12 + log(O/H)</span>
+              <span><svg viewBox="0 0 22 8"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--faint)" stroke-width="1.4" stroke-dasharray="4 3"/></svg>Smooth inflow</span>
+            </div>
+            </div>
+          </div>
+        </figure>
+
+        <figure class="plot reveal" id="figC" style="--d:120ms">
+          <div class="core">
+            <h3>The dilution signal</h3>
+            <div>
+              <p class="sub">Once the mean trends with mass are removed, what remains is how far each galaxy sits above or below the main sequence and the MZR.</p>
+              <p class="fine">A negative slope is the fundamental metallicity relation in its rawest form: at fixed mass, the galaxies forming stars fastest are the most metal-poor.</p>
+            </div>
+            <canvas id="cvC" role="img" aria-label="Metallicity residual against star formation rate residual at fixed stellar mass, with a linear fit."></canvas>
+          </div>
+        </figure>
+
+      </main>
+    </div>
+  </section>
+
+  <section class="section" id="model" data-nav="model" aria-labelledby="howTitle">
+    <div class="sec-head">
+      <div class="reveal soft">
+        <h2 id="howTitle">How the model <em>works</em></h2>
+      </div>
+      <p class="intro reveal soft" style="--d:150ms">Three coupled equations track the gas, metals and stars in each galaxy, all fed by an inflow that wanders, and your browser solves them from scratch every time you move a slider.</p>
+    </div>
+
+    <div class="notes">
+      <article class="note-card n1 reveal">
+        <div class="core">
+          <h3>Halos, inflow and the bathtub</h3>
+          <p>Each of 440 dark-matter halos, spanning about 2 × 10<sup>10</sup> to 5 × 10<sup>12</sup> M<span class="g g-sun"><span class="sr">☉</span></span> today, grows along a smooth average accretion history. Half of the cosmic baryon share of that accretion reaches the galaxy, multiplied by a randomly wandering factor 10<sup><span class="v">δ</span>(<span class="v">t</span>)</sup>, where <span class="v">δ</span> follows an Ornstein–Uhlenbeck process with rms <span class="v">σ</span><sub>in</sub> and coherence time <span class="v">τ</span><sub>in</sub>. The galaxy’s gas, metals and stars then obey</p>
+          <div class="eq" role="math">
+            <div>d<span class="v">M</span><sub>gas</sub>/d<span class="v">t</span> = <span class="v c-in">Φ</span> − (1 − <span class="v">R</span> + <span class="v c-w">η</span>) <span class="v c-sf">Ψ</span>,&nbsp;&nbsp; <span class="v c-sf">Ψ</span> = <span class="v">M</span><sub>gas</sub>/<span class="v">τ</span><sub>dep</sub></div>
+            <div>d<span class="v">M</span><sub>Z</sub>/d<span class="v">t</span> = <span class="v c-z">Z</span><sub>in</sub><span class="v c-in">Φ</span> + <span class="v">y</span> <span class="v c-sf">Ψ</span> − (1 − <span class="v">R</span> + <span class="v">ζ</span><span class="v c-w">η</span>) <span class="v c-z">Z</span> <span class="v c-sf">Ψ</span></div>
+            <div>d<span class="v">M</span><span class="g g-star"><span class="sr">⋆</span></span>/d<span class="v">t</span> = (1 − <span class="v">R</span>) <span class="v c-sf">Ψ</span>,&nbsp;&nbsp; <span class="v c-w">η</span> = <span class="v c-w">η</span><sub>10</sub> (<span class="v">M</span><span class="g g-star"><span class="sr">⋆</span></span>/10<sup>10</sup> M<span class="g g-sun"><span class="sr">☉</span></span>)<sup>−<span class="v">a</span></sup></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="note-card n2 reveal" style="--d:120ms">
+        <div class="core">
+          <h3>Equilibrium</h3>
+          <p>Held steady long enough, the reservoir settles where inflow balances the drains, and the metallicity approaches <span class="v c-z">Z</span><sub>eq</sub> = [<span class="v c-z">Z</span><sub>in</sub>(1 − <span class="v">R</span> + <span class="v c-w">η</span>) + <span class="v">y</span>] / (1 − <span class="v">R</span> + <span class="v">ζ</span><span class="v c-w">η</span>). Although <span class="v c-z">Z</span><sub>eq</sub> depends on mass through <span class="v c-w">η</span>, it does not depend on how much gas flows in. So steady galaxies of a given mass all share one metallicity, whatever their star formation rate.</p>
+        </div>
+      </article>
+
+      <article class="note-card n3 reveal" style="--d:200ms">
+        <div class="core">
+          <h3>Where the FMR comes from</h3>
+          <p>A surge of inflow fills the reservoir with metal-poor gas faster than stars can re-enrich it, so for a while the galaxy sits above the main sequence and below the MZR; a drought does the opposite. Surges much shorter than the reservoir’s response time, <span class="v">τ</span><sub>dep</sub>/(1 − <span class="v">R</span> + <span class="v c-w">η</span>), average out, and much longer ones let galaxies ride along in equilibrium. The anticorrelation is therefore strongest when surges last about as long as the reservoir takes to respond.</p>
+        </div>
+      </article>
+
+      <article class="note-card n4 reveal">
+        <div class="core">
+          <h3>Fixed ingredients</h3>
+          <div class="cols">
+            <p>We assume instantaneous recycling with a return fraction <span class="v">R</span> = 0.4. Halos grow as <span class="v">M</span><sub>h</sub>(<span class="v">z</span>) ∝ (1 + <span class="v">z</span>)<sup>0.2</sup> e<sup>−0.8<span class="v">z</span></sup> in flat ΛCDM with Ω<sub>m</sub> = 0.3 and <span class="v">h</span> = 0.7, and oxygen abundances assume 12 + log(O/H) = 8.69 at <span class="v">Z</span><span class="g g-sun"><span class="sr">☉</span></span> = 0.0134.</p>
+            <div>
+              <p>Each galaxy is integrated from <span class="v">z</span> = 8 in 15 Myr steps, with the equations solved exactly within each step, so the whole population takes only a few tens of milliseconds in your browser. Because strong-line calibrations disagree with one another by 0.3 dex or more, the SDSS curve is a rough guide rather than a target.</p>
+              <p class="refs">Further reading: <a href="https://scixplorer.org/abs/2010ApJ...718.1001B/abstract" target="_blank" rel="noopener">Bouché et al. 2010</a>; <a href="https://scixplorer.org/abs/2010A%26A...521L..53L/abstract" target="_blank" rel="noopener">Lara-López et al. 2010</a>; <a href="https://scixplorer.org/abs/2010MNRAS.408.2115M/abstract" target="_blank" rel="noopener">Mannucci et al. 2010</a>; <a href="https://scixplorer.org/abs/2012MNRAS.421...98D/abstract" target="_blank" rel="noopener">Davé, Finlator &amp; Oppenheimer 2012</a>; <a href="https://scixplorer.org/abs/2013ApJ...772..119L/abstract" target="_blank" rel="noopener">Lilly et al. 2013</a>; <a href="https://scixplorer.org/abs/2014MNRAS.443..168F/abstract" target="_blank" rel="noopener">Forbes et al. 2014</a>; <a href="https://scixplorer.org/abs/2020MNRAS.491..944C/abstract" target="_blank" rel="noopener">Curti et al. 2020</a>.</p>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+
+</div>
+</div>
+<script>
+const Model = (() => {
+  const H0 = 0.07159, OM = 0.3, OL = 0.7;
+  const R = 0.4, FB = 0.16, EPS_IN = 0.5, ZSUN = 0.0134, OH_SUN = 8.69;
+  const Z_START = 8, DT_TARGET = 0.015;
+  const tOfZ = z => 2 / (3 * H0 * Math.sqrt(OL)) * Math.asinh(Math.sqrt(OL / OM) * Math.pow(1 + z, -1.5));
+  const zOfT = t => Math.pow(Math.sqrt(OL / OM) / Math.sinh(1.5 * H0 * Math.sqrt(OL) * t), 2 / 3) - 1;
+  const Hz = z => H0 * Math.sqrt(OM * Math.pow(1 + z, 3) + OL);
+  const MAH_B = 0.2, MAH_G = 0.8;
+  const haloShape = z => Math.pow(1 + z, MAH_B) * Math.exp(-MAH_G * z);
+  const haloRateShape = z => haloShape(z) * (1 + z) * Hz(z) * (MAH_G - MAH_B / (1 + z));
+  const T_START = tOfZ(Z_START), T0 = tOfZ(0);
+
+  const gridCache = new Map();
+  function grid(zObs) {
+    const key = zObs.toFixed(3);
+    if (gridCache.has(key)) return gridCache.get(key);
+    const tEnd = tOfZ(zObs);
+    const n = Math.max(20, Math.round((tEnd - T_START) / DT_TARGET));
+    const dt = (tEnd - T_START) / n;
+    const r = new Float64Array(n), tm = new Float64Array(n);
+    for (let i = 0; i < n; i++) { const t = T_START + (i + 0.5) * dt; tm[i] = t; r[i] = haloRateShape(zOfT(t)); }
+    const g = { n, dt, r, tm, tEnd, hEnd: haloShape(zObs) };
+    gridCache.set(key, g);
+    return g;
+  }
+
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function gaussGen(u) {
+    let spare = null;
+    return () => {
+      if (spare !== null) { const s = spare; spare = null; return s; }
+      let a, b, s;
+      do { a = 2 * u() - 1; b = 2 * u() - 1; s = a * a + b * b; } while (s >= 1 || s === 0);
+      const m = Math.sqrt(-2 * Math.log(s) / s);
+      spare = b * m; return a * m;
+    };
+  }
+
+  // One galaxy: gas regulator with an Ornstein–Uhlenbeck modulated inflow.
+  function evolve(M0, seed, p, g, rec) {
+    const gauss = gaussGen(rng(seed));
+    const sig = p.sigIn * Math.LN10, tauIn = p.tauIn / 1000;
+    const decay = Math.exp(-g.dt / tauIn), kick = sig * Math.sqrt(1 - decay * decay);
+    const meanCorr = Math.exp(-0.5 * sig * sig);
+    const Zin = p.Zin * ZSUN, y = p.y * ZSUN, tau = p.tauDep, zeta = p.zeta;
+    const base = FB * EPS_IN * M0;
+    let d = sig * gauss(), Mg = 0, Ms = 0, MZ = 0;
+    let H = null;
+    if (rec) {
+      const F = () => new Float32Array(g.n);
+      H = { n: g.n, t: F(), phi: F(), phiS: F(), sfr: F(), Z: F(), Mg: F(), MgEq: F(), Ms: F(), eta: F() };
+    }
+    for (let i = 0; i < g.n; i++) {
+      const phiS = base * g.r[i];
+      const phi = phiS * Math.exp(d) * meanCorr;
+      let eta = p.eta10 * Math.pow(Math.max(Ms, 1e5) * 1e-10, -p.aEta);
+      if (eta > 300) eta = 300;
+      const L = 1 - R + eta;
+      const k = L / tau;
+      const Mgeq = phi / k;
+      const MgNew = Mgeq + (Mg - Mgeq) * Math.exp(-k * g.dt);
+      const sfInt = (phi * g.dt - (MgNew - Mg)) / L;
+      const kZ = (1 - R + eta * zeta) / tau;
+      const MZeq = (Zin * phi + y * sfInt / g.dt) / kZ;
+      MZ = MZeq + (MZ - MZeq) * Math.exp(-kZ * g.dt);
+      Ms += (1 - R) * sfInt;
+      Mg = MgNew;
+      if (rec) {
+        H.t[i] = g.tm[i] + 0.5 * g.dt; H.phi[i] = phi / 1e9; H.phiS[i] = phiS / 1e9;
+        H.sfr[i] = Mg / tau / 1e9; H.Z[i] = MZ / Mg / ZSUN; H.Mg[i] = Mg;
+        H.MgEq[i] = phiS / k; H.Ms[i] = Ms; H.eta[i] = eta;
+      }
+      d = d * decay + kick * gauss();
+    }
+    return { Ms, Mg, Z: MZ / Mg, sfr: Mg / tau / 1e9, Mh: M0 * g.hEnd, H };
+  }
+
+  const N = 440, LOGM0_MIN = 10.3, LOGM0_MAX = 12.7;
+  const M0s = (() => {
+    const u = rng(42), a = new Float64Array(N);
+    for (let i = 0; i < N; i++) a[i] = Math.pow(10, LOGM0_MIN + (LOGM0_MAX - LOGM0_MIN) * (i + u()) / N);
+    return a;
+  })();
+  const seedOf = i => 1009 + i * 7919;
+
+  function runSample(p) {
+    const g = grid(p.zObs);
+    const logM = new Float64Array(N), logSFR = new Float64Array(N), OH = new Float64Array(N), logMg = new Float64Array(N);
+    for (let i = 0; i < N; i++) {
+      const r = evolve(M0s[i], seedOf(i), p, g, false);
+      logM[i] = Math.log10(r.Ms); logSFR[i] = Math.log10(r.sfr);
+      OH[i] = OH_SUN + Math.log10(r.Z / ZSUN); logMg[i] = Math.log10(r.Mg);
+    }
+    const ps = Object.assign({}, p, { sigIn: 0 });
+    const track = [];
+    for (let j = 0; j < 48; j++) {
+      const r = evolve(Math.pow(10, 10 + 3.2 * j / 47), 1, ps, g, false);
+      track.push([Math.log10(r.Ms), OH_SUN + Math.log10(r.Z / ZSUN)]);
+    }
+    return { N, logM, logSFR, OH, logMg, track };
+  }
+
+  function history(i, p) {
+    const g = grid(p.zObs);
+    const a = evolve(M0s[i], seedOf(i), p, g, true).H;
+    const b = evolve(M0s[i], seedOf(i), Object.assign({}, p, { sigIn: 0 }), g, true).H;
+    a.smoothSfr = b.sfr; a.smoothZ = b.Z;
+    a.z = Array.from(a.t, zOfT);
+    return a;
+  }
+
+  // ---------- statistics ----------
+  function median(arr) {
+    const s = Float64Array.from(arr).sort(); const n = s.length;
+    return n % 2 ? s[(n - 1) / 2] : 0.5 * (s[n / 2 - 1] + s[n / 2]);
+  }
+  function runningMedian(x, y, lo = 8.3, hi = 11.7, w = 0.2, minN = 5) {
+    const cs = [], ms = [];
+    for (let c = lo + w / 2; c < hi; c += w) {
+      const sel = [];
+      for (let i = 0; i < x.length; i++) if (Math.abs(x[i] - c) <= w / 2) sel.push(y[i]);
+      if (sel.length >= minN) { cs.push(c); ms.push(median(sel)); }
+    }
+    const fn = v => {
+      if (!cs.length) return y.length ? median(y) : 0;
+      if (v <= cs[0]) return ms[0];
+      if (v >= cs[cs.length - 1]) return ms[ms.length - 1];
+      let k = 1; while (cs[k] < v) k++;
+      const f = (v - cs[k - 1]) / (cs[k] - cs[k - 1]);
+      return ms[k - 1] + f * (ms[k] - ms[k - 1]);
+    };
+    fn.points = cs.map((c, k) => [c, ms[k]]);
+    return fn;
+  }
+  function polyResid(x, y, deg = 3) {
+    const n = x.length; if (n < deg + 3) return { std: 0, f: () => 0 };
+    let mx = 0; for (const v of x) mx += v; mx /= n;
+    let sx = 0; for (const v of x) sx += (v - mx) * (v - mx); sx = Math.sqrt(sx / n) || 1;
+    const m = deg + 1, A = Array.from({ length: m }, () => new Float64Array(m + 1));
+    for (let i = 0; i < n; i++) {
+      const u = (x[i] - mx) / sx; const pw = [1];
+      for (let k = 1; k < m; k++) pw[k] = pw[k - 1] * u;
+      for (let r = 0; r < m; r++) { for (let c = 0; c < m; c++) A[r][c] += pw[r] * pw[c]; A[r][m] += pw[r] * y[i]; }
+    }
+    for (let c = 0; c < m; c++) {
+      let piv = c; for (let r = c + 1; r < m; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+      [A[c], A[piv]] = [A[piv], A[c]];
+      const d = A[c][c] || 1e-12;
+      for (let r = 0; r < m; r++) if (r !== c) { const f = A[r][c] / d; for (let k = c; k <= m; k++) A[r][k] -= f * A[c][k]; }
+    }
+    const coef = A.map((row, r) => row[m] / (row[r] || 1e-12));
+    const f = v => { const u = (v - mx) / sx; let s = 0, pw = 1; for (let k = 0; k < m; k++) { s += coef[k] * pw; pw *= u; } return s; };
+    let ss = 0; for (let i = 0; i < n; i++) { const e = y[i] - f(x[i]); ss += e * e; }
+    return { std: Math.sqrt(ss / n), f };
+  }
+
+  function analyze(S) {
+    const idx = [];
+    for (let i = 0; i < S.N; i++) {
+      const m = S.logM[i];
+      if (m >= 8.5 && m <= 11.4 && isFinite(S.OH[i]) && isFinite(S.logSFR[i])) idx.push(i);
+    }
+    const m = idx.map(i => S.logM[i]), s = idx.map(i => S.logSFR[i]), z = idx.map(i => S.OH[i]);
+    const msMed = runningMedian(m, s), zMed = runningMedian(m, z);
+    const dS = m.map((v, k) => s[k] - msMed(v)), dZ = m.map((v, k) => z[k] - zMed(v));
+    let sxx = 0, sxy = 0, mxS = 0, myZ = 0;
+    for (let k = 0; k < dS.length; k++) { mxS += dS[k]; myZ += dZ[k]; }
+    mxS /= dS.length || 1; myZ /= dS.length || 1;
+    for (let k = 0; k < dS.length; k++) { sxx += (dS[k] - mxS) ** 2; sxy += (dS[k] - mxS) * (dZ[k] - myZ); }
+    const slope = sxx > 1e-10 ? sxy / sxx : 0;
+    let sdS = Math.sqrt(sxx / (dS.length || 1));
+    const scan = [];
+    let best = { a: 0, std: Infinity };
+    for (let a = 0; a <= 1.2001; a += 0.01) {
+      const x = m.map((v, k) => v - a * s[k]);
+      const r = polyResid(x, z);
+      scan.push([a, r.std]);
+      if (r.std < best.std - 1e-9) best = { a, std: r.std };
+    }
+    // Mannucci-style lines: medians of Z in mass bins for the top and bottom thirds of ΔSFR.
+    const sorted = Float64Array.from(dS).sort();
+    const q1 = sorted[Math.floor(sorted.length / 3)], q2 = sorted[Math.floor(2 * sorted.length / 3)];
+    const pick = cond => { const mm = [], zz = []; for (let k = 0; k < m.length; k++) if (cond(dS[k])) { mm.push(m[k]); zz.push(z[k]); } return runningMedian(mm, zz, 8.3, 11.7, 0.25, 4).points; };
+    const hiLine = sdS > 0.01 ? pick(v => v >= q2) : [], loLine = sdS > 0.01 ? pick(v => v <= q1) : [];
+    return {
+      idx, m, s, z, dS, dZ, slope, sdS, scan,
+      alphaBest: best.a, sigMZR: scan[0][1], sigBest: best.std,
+      sigAt: a => polyResid(m.map((v, k) => v - a * s[k]), z),
+      msMed, hiLine, loLine,
+    };
+  }
+
+  return { runSample, analyze, history, tOfZ, zOfT, R, FB, EPS_IN, ZSUN, OH_SUN, N, T0, T_START };
+})();
+</script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const minus = s => String(s).replace(/-/g, '−');
+const SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+const sup = n => String(n).split('').map(c => SUP[c] || c).join('');
+function sci(x) {
+  if (!(x > 0)) return '0';
+  const e = Math.floor(Math.log10(x)); const m = x / Math.pow(10, e);
+  return `${m.toFixed(1)} × 10<sup>${minus(e)}</sup>`;
+}
+const rate = v => v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v >= 0.1 ? v.toFixed(2) : v.toFixed(3);
+const fmtTime = v => v < 1000 ? `${Math.round(v)} Myr` : `${(v / 1000).toFixed(1)} Gyr`;
+
+// ---------------------------------------------------------------- parameters
+const DEFAULTS = { sigIn: 0.25, tauIn: 400, Zin: 0.03, tauDep: 2, y: 1.5, eta10: 1.0, aEta: 0.4, zeta: 1, zObs: 0 };
+const GROUPS = [
+  { id: 'supply', title: 'Gas supply', color: 'var(--inflow)' },
+  { id: 'sf', title: 'Star formation and metals', color: 'var(--star)' },
+  { id: 'wind', title: 'Winds', color: 'var(--ha)' },
+  { id: 'obs', title: 'When we look', color: 'var(--muted)' },
+];
+const PARAMS = [
+  { key: 'sigIn', group: 'supply', label: 'Inflow variability', sym: 'σ<sub>in</sub>', min: 0, max: 0.5, step: 0.01, fmt: v => `${v.toFixed(2)} dex`, hint: 'How far a halo’s gas supply wanders from its smooth average.' },
+  { key: 'tauIn', group: 'supply', label: 'Inflow coherence time', sym: 'τ<sub>in</sub>', min: 30, max: 5000, log: true, fmt: fmtTime, hint: 'How long a surge or drought in the supply lasts.' },
+  { key: 'Zin', group: 'supply', label: 'Inflow metallicity', sym: 'Z<sub>in</sub>', min: 0, max: 0.3, step: 0.01, fmt: v => `${v.toFixed(2)} Z<span class="g g-sun"><span class="sr">☉</span></span>`, hint: 'Pre-enrichment of the gas arriving from the cosmic web.' },
+  { key: 'tauDep', group: 'sf', label: 'Gas depletion time', sym: 'τ<sub>dep</sub>', min: 0.3, max: 8, log: true, fmt: v => `${v.toFixed(v < 1 ? 2 : 1)} Gyr`, hint: 'How long the reservoir would last at the current star formation rate.' },
+  { key: 'y', group: 'sf', label: 'Metal yield', sym: 'y', min: 0.5, max: 3, step: 0.05, fmt: v => `${v.toFixed(2)} Z<span class="g g-sun"><span class="sr">☉</span></span>`, hint: 'Metals returned to the gas per unit mass of stars formed.' },
+  { key: 'eta10', group: 'wind', label: 'Mass loading at 10<sup>10</sup> M<span class="g g-sun"><span class="sr">☉</span></span>', sym: 'η<sub>10</sub>', min: 0, max: 8, step: 0.1, fmt: v => v.toFixed(1), hint: 'Gas blown out per unit of star formation, for a galaxy of 10<sup>10</sup> M<span class="g g-sun"><span class="sr">☉</span></span>.' },
+  { key: 'aEta', group: 'wind', label: 'Mass-loading slope', sym: 'a', min: 0, max: 1, step: 0.05, fmt: v => v.toFixed(2), hint: 'With η ∝ M<span class="g g-star"><span class="sr">⋆</span></span><sup>−a</sup>, momentum-driven winds give a ≈ 1/3 and energy-driven winds give a ≈ 2/3.' },
+  { key: 'zeta', group: 'wind', label: 'Wind metal enrichment', sym: 'ζ', min: 1, max: 3, step: 0.05, fmt: v => `${v.toFixed(2)}×`, hint: 'Metallicity of the wind relative to the gas it leaves.' },
+  { key: 'zObs', group: 'obs', label: 'Observed redshift', sym: 'z', min: 0, max: 3, step: 0.1, fmt: v => v.toFixed(1), hint: '' },
+];
+const PRESETS = [
+  { id: 'base', name: 'Baseline', set: {}, note: 'When inflow wanders by about 0.25 dex on a timescale close to the reservoir’s response time, a clear fundamental metallicity relation appears.' },
+  { id: 'smooth', name: 'Smooth inflow', set: { sigIn: 0 }, note: 'Each halo delivers exactly its average share of gas, so galaxies of the same mass are identical and the mass–metallicity relation has no scatter at all.' },
+  { id: 'slow', name: 'Slow swings', set: { tauIn: 4000, tauDep: 0.5 }, note: 'The reservoir cycles quickly while inflow drifts over billions of years, so galaxies stay near equilibrium: their star formation rates scatter, but their metallicities barely follow.' },
+  { id: 'flicker', name: 'Rapid flicker', set: { tauIn: 40 }, note: 'Inflow flickers far faster than the reservoir can respond, so the gas averages the fluctuations away and the scatter shrinks in both SFR and metallicity.' },
+  { id: 'winds', name: 'Heavy winds', set: { eta10: 5 }, note: 'Strong outflows cut stellar masses and shift the whole relation to lower metallicity; because they drain gas so quickly, they also shorten the reservoir’s response time.' },
+  { id: 'rich', name: 'Metal-rich winds', set: { zeta: 2.5 }, note: 'Winds that preferentially carry away metals leave the gas cycle untouched but lower the metallicity at every mass.' },
+];
+let p = Object.assign({}, DEFAULTS);
+let activePreset = 'base';
+const ctlEls = {};
+
+function sliderToValue(cfg, x) { return cfg.log ? cfg.min * Math.pow(cfg.max / cfg.min, x / 1000) : x; }
+function valueToSlider(cfg, v) { return cfg.log ? 1000 * Math.log(v / cfg.min) / Math.log(cfg.max / cfg.min) : v; }
+function paintRange(input) {
+  const f = (input.value - input.min) / (input.max - input.min);
+  input.style.setProperty('--p', `${(f * 100).toFixed(2)}%`);
+}
+
+function closeTips() {
+  for (const c of document.querySelectorAll('.ctl.tip-open')) { c.classList.remove('tip-open'); c.querySelector('.info').setAttribute('aria-expanded', 'false'); }
+}
+function buildControls() {
+  const host = $('groups');
+  for (const g of GROUPS) {
+    const sec = document.createElement('section');
+    sec.className = 'group';
+    sec.style.setProperty('--c', g.color);
+    sec.innerHTML = `<h2><i aria-hidden="true"></i>${g.title}</h2>`;
+    for (const cfg of PARAMS.filter(c => c.group === g.id)) {
+      const id = `p_${cfg.key}`;
+      const div = document.createElement('div');
+      div.className = 'ctl';
+      div.innerHTML = `<div class="ctl-head"><label for="${id}">${cfg.label}<span class="sym">${cfg.sym}</span></label>
+        <button type="button" class="info" aria-label="What does this do?" aria-describedby="${id}_h" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="0.6" fill="currentColor"/></svg></button>
+        <output id="${id}_o" for="${id}"></output></div>
+        <input type="range" id="${id}" aria-describedby="${id}_h" min="${cfg.log ? 0 : cfg.min}" max="${cfg.log ? 1000 : cfg.max}" step="${cfg.log ? 1 : cfg.step}">
+        <p class="tip" role="tooltip" id="${id}_h">${cfg.hint}</p>`;
+      const info = div.querySelector('.info');
+      info.addEventListener('click', () => {
+        const open = !div.classList.contains('tip-open');
+        closeTips();
+        div.classList.toggle('tip-open', open); info.setAttribute('aria-expanded', String(open));
+      });
+      sec.appendChild(div);
+      const input = div.querySelector('input');
+      input.style.setProperty('--c', g.color);
+      input.addEventListener('input', () => {
+        p[cfg.key] = sliderToValue(cfg, +input.value);
+        activePreset = null; syncPresetButtons();
+        refreshControl(cfg); schedule();
+      });
+      ctlEls[cfg.key] = { input, out: div.querySelector('output'), hint: div.querySelector('p') };
+    }
+    host.appendChild(sec);
+  }
+  for (const ps of PRESETS) {
+    for (const host of [$('presets'), $('menuPresets')]) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = ps.name; b.dataset.id = ps.id;
+      b.addEventListener('click', () => {
+        applyPreset(ps);
+        if (host.id === 'menuPresets') { closeMenu(); $('relations').scrollIntoView(); }
+      });
+      host.appendChild(b);
+    }
+  }
+  PARAMS.forEach(refreshControl); syncPresetButtons();
+}
+function applyPreset(ps) {
+  const z = p.zObs;
+  p = Object.assign({}, DEFAULTS, ps.set, { zObs: z });
+  activePreset = ps.id; syncPresetButtons();
+  PARAMS.forEach(refreshControl); schedule();
+}
+function refreshControl(cfg) {
+  const el = ctlEls[cfg.key]; const v = p[cfg.key];
+  el.input.value = valueToSlider(cfg, v);
+  el.out.innerHTML = cfg.fmt(v);
+  el.input.setAttribute('aria-valuetext', el.out.textContent);
+  paintRange(el.input);
+  if (cfg.key === 'zObs') {
+    const age = Model.tOfZ(v);
+    el.hint.textContent = `Stop the clock early: the universe is ${age.toFixed(1)} Gyr old at this redshift.`;
+  }
+}
+function syncPresetButtons() {
+  for (const b of document.querySelectorAll('#presets button, #menuPresets button')) b.setAttribute('aria-pressed', String(b.dataset.id === activePreset));
+  const ps = PRESETS.find(x => x.id === activePreset);
+  $('presetNote').textContent = ps ? ps.note : 'These are custom settings; pick a scenario above to return to a reference case.';
+}
+
+// ---------------------------------------------------------------- colors
+const C = {};
+const RGB = {};
+function hexToRgb(h) {
+  h = h.replace('#', '');
+  if (h.length === 3) h = h.split('').map(c => c + c).join('');
+  const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  for (const k of ['bg', 'surface', 'ink', 'muted', 'faint', 'rule', 'inflow', 'hi', 'lo', 'mid', 'oiii', 'ha', 'star', 'sky']) {
+    C[k] = cs.getPropertyValue('--' + k).trim(); RGB[k] = hexToRgb(C[k]);
+  }
+  C.serif = cs.getPropertyValue('--serif').trim(); C.sans = cs.getPropertyValue('--sans').trim(); C.mono = cs.getPropertyValue('--mono').trim();
+  C.dark = cs.getPropertyValue('color-scheme').trim() === 'dark';
+}
+const rgba = (k, a) => `rgba(${RGB[k][0]},${RGB[k][1]},${RGB[k][2]},${a})`;
+function mixRGB(a, b, t, alpha = 1) {
+  const A = RGB[a], B = RGB[b];
+  return `rgba(${Math.round(A[0] + (B[0] - A[0]) * t)},${Math.round(A[1] + (B[1] - A[1]) * t)},${Math.round(A[2] + (B[2] - A[2]) * t)},${alpha})`;
+}
+function divColor(d, alpha = 0.9) {
+  const t = clamp(d / 0.4, -1, 1);
+  return t >= 0 ? mixRGB('mid', 'hi', t, alpha) : mixRGB('mid', 'lo', -t, alpha);
+}
+
+// ---------------------------------------------------------------- state
+let S = null, A = null, H = null, sel = null, alphaUser = null;
+let pending = false;
+function schedule() { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; recompute(); }); } }
+
+function pickDefault() {
+  let best = 0, bd = Infinity;
+  for (let i = 0; i < S.N; i++) { const d = Math.abs(S.logM[i] - 10.0); if (d < bd) { bd = d; best = i; } }
+  return best;
+}
+function recompute() {
+  S = Model.runSample(p);
+  A = Model.analyze(S);
+  A.dsAll = Array.from(S.logM, (m, i) => S.logSFR[i] - A.msMed(m));
+  if (sel === null) sel = pickDefault();
+  const frac = H ? replay.idx / Math.max(1, H.n - 1) : 1;
+  H = Model.history(sel, p);
+  replay.idx = Math.round(Math.min(H.n - 1, frac * (H.n - 1)));
+  alphaUser = null;
+  updateCaption(); updateFollow(); drawAll();
+}
+function selectGalaxy(i) {
+  sel = i; H = Model.history(sel, p);
+  replay.idx = H.n - 1;
+  updateFollow(); drawAll();
+}
+
+// ---------------------------------------------------------------- caption
+function updateCaption() {
+  const el = $('caption');
+  const n = A.idx.length;
+  const R = Model.R;
+  const tResp = 1000 * p.tauDep / (1 - R + p.eta10);
+  if (n < 40) { el.innerHTML = `Only ${n} galaxies have grown past 10<sup>8.5</sup> M<span class="g g-sun"><span class="sr">☉</span></span> by this redshift, which is too few to measure the relation; try a lower redshift.`; return; }
+  if (A.sdS < 0.01 || A.sigMZR < 0.004) {
+    el.innerHTML = 'Because every halo of a given mass feeds its galaxy identically, all galaxies of that mass sit on a single track, leaving no scatter in metallicity for the star formation rate to explain.';
+    return;
+  }
+  const x2 = -A.slope * Math.log10(2), red = 1 - A.sigBest / A.sigMZR;
+  const peers = 'Galaxies forming stars twice as fast as their peers of the same mass are';
+  let s1;
+  if (Math.abs(x2) > 0.004) {
+    s1 = x2 > 0 ? `${peers} <b>${x2.toFixed(2)} dex</b> more metal-poor`
+      : `${peers} <b>${(-x2).toFixed(2)} dex</b> more metal-rich, the opposite of what surveys find`;
+    s1 += red > 0.04 ? `, and accounting for that trend shrinks the scatter in metallicity by <b>${Math.round(red * 100)}%</b>.`
+      : ', but accounting for that trend barely shrinks the scatter in metallicity.';
+  } else s1 = 'At fixed stellar mass, metallicity barely depends on the star formation rate, so star formation explains almost none of its scatter.';
+  const ratio = p.tauIn / tResp, at = 'at 10<sup>10</sup> M<span class="g g-sun"><span class="sr">☉</span></span>';
+  let s2 = '';
+  if (p.sigIn > 0.001) {
+    if (ratio < 0.3) s2 = `Because inflow flickers on a ${fmtTime(p.tauIn)} timescale, much faster than the reservoir’s ${fmtTime(tResp)} response time ${at}, the reservoir smooths most of it away, leaving only ${A.sigMZR.toFixed(3)} dex of scatter about the mass–metallicity relation.`;
+    else if (ratio > 4) s2 = `Because inflow drifts on a ${fmtTime(p.tauIn)} timescale, much slower than the reservoir’s ${fmtTime(tResp)} response time ${at}, galaxies stay close to equilibrium and their metallicities barely track their star formation.`;
+    else if (red > 0.15) s2 = `The reason is timing: inflow surges last about ${fmtTime(p.tauIn)} and the reservoir takes ${fmtTime(tResp)} to respond ${at}, so each surge dilutes the gas faster than new stars can enrich it.`;
+    else s2 = `Inflow surges last about ${fmtTime(p.tauIn)} and the reservoir takes ${fmtTime(tResp)} to respond ${at}, so surges do dilute the gas, but here they move metallicity only slightly.`;
+  }
+  el.innerHTML = s2 ? `${s1} ${s2}` : s1;
+}
+function updateFollow() {
+  const i = sel;
+  $('follow').innerHTML = `${p.zObs < 0.05 ? 'Today' : `At z = ${p.zObs.toFixed(1)}`}, this galaxy (ringed in the plots below) has log M<span class="g g-star"><span class="sr">⋆</span></span> = <b>${S.logM[i].toFixed(2)}</b>, an SFR of <b>${rate(Math.pow(10, S.logSFR[i]))}</b> M<span class="g g-sun"><span class="sr">☉</span></span> yr<sup>−1</sup>, and 12 + log(O/H) = <b>${S.OH[i].toFixed(2)}</b>. Tap any other dot to follow that galaxy instead.`;
+}
+
+// ---------------------------------------------------------------- canvas helpers
+function setup(cv) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const w = cv.clientWidth, h = cv.clientHeight;
+  const W = Math.max(1, Math.round(w * dpr)), Hh = Math.max(1, Math.round(h * dpr));
+  if (cv.width !== W || cv.height !== Hh) { cv.width = W; cv.height = Hh; }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+function niceTicks(a, b, n = 5) {
+  const span = b - a; const raw = span / n;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const st = [1, 2, 2.5, 5, 10].map(s => s * mag).find(s => span / s <= n) || 10 * mag;
+  const out = []; for (let v = Math.ceil(a / st - 1e-9) * st; v <= b + 1e-9; v += st) out.push(+v.toFixed(10));
+  return { ticks: out, step: st };
+}
+function tickLabel(v, step) { let d = 0; while (d < 4 && Math.abs(step * 10 ** d - Math.round(step * 10 ** d)) > 1e-6) d++; return minus(v.toFixed(d)); }
+// Canvas text with <span class="g g-star"><span class="sr">⋆</span></span> and <span class="g g-sun"><span class="sr">☉</span></span> drawn as subscript paths, since no loaded font has them.
+const GLYPH = /([★⊙])/;
+function glyph(ctx, t, cx, cy, r) {
+  ctx.beginPath();
+  if (t === '★') {
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.42 : r; ctx.lineTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a)); }
+    ctx.closePath(); ctx.fill();
+  } else {
+    ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = r * 0.26; ctx.arc(cx, cy, r * 0.84, 0, 6.2832); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.24, 0, 6.2832); ctx.fill();
+  }
+}
+function richText(ctx, s, x, y) {
+  if (!GLYPH.test(s)) { ctx.fillText(s, x, y); return; }
+  const fs = parseFloat(/([\d.]+)px/.exec(ctx.font)[1]), gw = 0.5 * fs;
+  const parts = s.split(GLYPH);
+  const widths = parts.map(t => GLYPH.test(t) ? gw + 0.06 * fs : ctx.measureText(t).width);
+  const total = widths.reduce((u, v) => u + v, 0);
+  let cx = ctx.textAlign === 'center' ? x - total / 2 : ctx.textAlign === 'right' ? x - total : x;
+  const by = ctx.textBaseline === 'middle' ? y + 0.32 * fs : y;
+  ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  parts.forEach((t, k) => {
+    if (GLYPH.test(t)) glyph(ctx, t, cx + 0.03 * fs + gw / 2, by + 0.1 * fs, gw * 0.5);
+    else if (t) ctx.fillText(t, cx, by);
+    cx += widths[k];
+  });
+  ctx.restore();
+}
+// Detached range-frame axes: no box, the axis lines span only the data, and with o.rug the
+// lines are left out entirely so the marginal distributions can stand in for them.
+const AXL = 60;
+function axes(ctx, w, h, o) {
+  const m = Object.assign({ l: AXL, r: 8, t: 10, b: 46 }, o.m || {});
+  const x0 = m.l, x1 = w - m.r, y0 = m.t, y1 = h - m.b;
+  const X = v => x0 + (v - o.xr[0]) / (o.xr[1] - o.xr[0]) * (x1 - x0);
+  const Y = v => y1 - (v - o.yr[0]) / (o.yr[1] - o.yr[0]) * (y1 - y0);
+  const off = 8, xb = Math.round(y1 + off), yl = Math.round(x0 - off);
+  const gapL = o.rug ? 9 : 7;
+  const xt = niceTicks(o.xr[0], o.xr[1], o.nx || 5), yt = niceTicks(o.yr[0], o.yr[1], o.ny || 5);
+  const xd = o.xd || o.xr, yd = o.yd || o.yr;
+  ctx.save();
+  ctx.strokeStyle = C.faint; ctx.lineWidth = 1; ctx.fillStyle = C.faint; ctx.font = `400 10px ${C.mono}`;
+  ctx.beginPath();
+  if (!o.noX) {
+    if (!o.rug) { ctx.moveTo(Math.round(clamp(X(xd[0]), x0, x1)), xb + 0.5); ctx.lineTo(Math.round(clamp(X(xd[1]), x0, x1)), xb + 0.5); }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (const v of xt.ticks) {
+      const x = Math.round(X(v)) + 0.5;
+      if (!o.rug) { ctx.moveTo(x, xb); ctx.lineTo(x, xb + 4); }
+      if (!o.noXLabels) ctx.fillText(tickLabel(v, xt.step), x, xb + gapL);
+    }
+  }
+  if (!o.rug) { ctx.moveTo(yl + 0.5, Math.round(clamp(Y(yd[0]), y0, y1))); ctx.lineTo(yl + 0.5, Math.round(clamp(Y(yd[1]), y0, y1))); }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const v of yt.ticks) {
+    const y = Math.round(Y(v)) + 0.5;
+    if (!o.rug) { ctx.moveTo(yl, y); ctx.lineTo(yl - 4, y); }
+    ctx.fillText(tickLabel(v, yt.step), yl - gapL, y);
+  }
+  ctx.stroke();
+  ctx.fillStyle = C.muted; ctx.font = `italic 13px ${C.serif}`;
+  if (o.xlabel) { ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; richText(ctx, o.xlabel, (x0 + x1) / 2, h - 4); }
+  if (o.ylabel) { ctx.save(); ctx.translate(11, (y0 + y1) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; richText(ctx, o.ylabel, 0, 0); ctx.restore(); }
+  ctx.restore();
+  return { X, Y, x0, x1, y0, y1, xb, yl };
+}
+// Dot-dash plot: one short dash per galaxy along each axis, with the followed galaxy in ink.
+function drawRug(ctx, ax, pts, selPt) {
+  ctx.save(); ctx.lineWidth = 1; ctx.strokeStyle = rgba('ink', C.dark ? 0.3 : 0.22);
+  ctx.beginPath();
+  for (const [x, y] of pts) {
+    const xs = Math.round(x) + 0.5, ys = Math.round(y) + 0.5;
+    ctx.moveTo(xs, ax.xb - 1); ctx.lineTo(xs, ax.xb + 5);
+    ctx.moveTo(ax.yl + 1, ys); ctx.lineTo(ax.yl - 5, ys);
+  }
+  ctx.stroke();
+  if (selPt) {
+    const xs = Math.round(selPt[0]) + 0.5, ys = Math.round(selPt[1]) + 0.5;
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath();
+    ctx.moveTo(xs, ax.xb - 4); ctx.lineTo(xs, ax.xb + 7); ctx.moveTo(ax.yl + 4, ys); ctx.lineTo(ax.yl - 7, ys); ctx.stroke();
+  }
+  ctx.restore();
+}
+function haloLine(ctx, pts, X, Y, color, width, dash) {
+  if (pts.length < 2) return;
+  const path = () => { ctx.beginPath(); pts.forEach(([a, b], k) => k ? ctx.lineTo(X(a), Y(b)) : ctx.moveTo(X(a), Y(b))); };
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  path(); ctx.setLineDash([]); ctx.strokeStyle = C.surface; ctx.globalAlpha = 0.9; ctx.lineWidth = width + 4; ctx.stroke();
+  ctx.globalAlpha = 1; path(); ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+  ctx.restore();
+}
+function note(ctx, s, x, y, align) {
+  ctx.font = `400 10.5px ${C.mono}`; ctx.fillStyle = C.ink; ctx.textAlign = align; ctx.textBaseline = 'top';
+  ctx.fillText(s, x, y);
+}
+function pct(arr, q) { const s = Float64Array.from(arr).sort(); return s[clamp(Math.floor(q * (s.length - 1)), 0, s.length - 1)]; }
+const curti = m => 8.793 - (0.28 / 1.2) * Math.log10(1 + Math.pow(Math.pow(10, m) / Math.pow(10, 10.02), -1.2));
+
+// screen positions for hit-testing
+const hits = { A: [], B: [] };
+function drawPoints(ctx, X, Y, xs, ys, store, box) {
+  const order = Array.from(xs, (_, i) => i).sort((a, b) => Math.abs(A.dsAll[a]) - Math.abs(A.dsAll[b]));
+  store.length = 0;
+  for (const i of order) {
+    const x = X(xs[i]), y = Y(ys[i]);
+    if (!isFinite(x) || !isFinite(y) || x < box.x0 + 2 || x > box.x1 - 2 || y < box.y0 + 2 || y > box.y1 - 2) continue;
+    ctx.fillStyle = divColor(A.dsAll[i], 0.88);
+    ctx.beginPath(); ctx.arc(x, y, 2.4, 0, 6.2832); ctx.fill();
+    store.push([x, y, i]);
+  }
+  const sx = X(xs[sel]), sy = Y(ys[sel]);
+  if (sx > box.x0 && sx < box.x1 && sy > box.y0 && sy < box.y1) {
+    ctx.strokeStyle = C.surface; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(sx, sy, 6.5, 0, 6.2832); ctx.stroke();
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.25; ctx.beginPath(); ctx.arc(sx, sy, 6.5, 0, 6.2832); ctx.stroke();
+    return [sx, sy];
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- figure A: MZR
+function yRange() {
+  const zs = Array.from(S.OH).filter((v, i) => S.logM[i] > 8 && isFinite(v));
+  if (!zs.length) return [7.8, 9.2];
+  return [clamp(Math.min(7.8, pct(zs, 0.01) - 0.08), 6.6, 8.6), clamp(Math.max(9.15, pct(zs, 0.99) + 0.08), 8.8, 9.9)];
+}
+function drawA() {
+  const { ctx, w, h } = setup($('cvA'));
+  const xr = [8, 11.6], yr = yRange();
+  const ax = axes(ctx, w, h, { xr, yr, rug: true, xlabel: 'log M★ / M⊙', ylabel: '12 + log(O/H)' });
+  ctx.save(); ctx.beginPath(); ctx.rect(ax.x0, ax.y0, ax.x1 - ax.x0, ax.y1 - ax.y0); ctx.clip();
+  if ($('showObs').checked) {
+    ctx.beginPath();
+    for (let m = xr[0]; m <= xr[1]; m += 0.05) ctx.lineTo(ax.X(m), ax.Y(curti(m) + 0.08));
+    for (let m = xr[1]; m >= xr[0]; m -= 0.05) ctx.lineTo(ax.X(m), ax.Y(curti(m) - 0.08));
+    ctx.fillStyle = rgba('faint', C.dark ? 0.16 : 0.16); ctx.fill();
+    ctx.fillStyle = C.muted; ctx.font = `400 10px ${C.mono}`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText('SDSS', ax.X(11.5), ax.Y(curti(11.5) + 0.09) - 2);
+  }
+  const sp = drawPoints(ctx, ax.X, ax.Y, S.logM, S.OH, hits.A, ax);
+  haloLine(ctx, S.track, ax.X, ax.Y, C.ink, 1.2, [5, 4]);
+  haloLine(ctx, A.loLine, ax.X, ax.Y, C.lo, 2.2);
+  haloLine(ctx, A.hiLine, ax.X, ax.Y, C.hi, 2.2);
+  ctx.restore();
+  drawRug(ctx, ax, hits.A, sp);
+}
+
+// ---------------------------------------------------------------- figure B: FMR
+function currentAlpha() { return alphaUser === null ? A.alphaBest : alphaUser; }
+function drawB() {
+  const a = currentAlpha();
+  $('alpha').value = a; paintRange($('alpha'));
+  $('alphaOut').textContent = a.toFixed(2);
+  $('alphaBest').disabled = alphaUser === null;
+  const { ctx, w, h } = setup($('cvB'));
+  const mu = Array.from(S.logM, (m, i) => m - a * S.logSFR[i]);
+  const inA = A.idx.map(i => mu[i]);
+  const lo = inA.length ? pct(inA, 0.005) : 8, hi = inA.length ? pct(inA, 0.995) : 11;
+  const pad = Math.max(0.15, (hi - lo) * 0.06);
+  const xr = [lo - pad, hi + pad], yr = yRange();
+  const ax = axes(ctx, w, h, { xr, yr, rug: true, xlabel: `μ = log M★ − ${a.toFixed(2)} log SFR`, ylabel: '12 + log(O/H)' });
+  ctx.save(); ctx.beginPath(); ctx.rect(ax.x0, ax.y0, ax.x1 - ax.x0, ax.y1 - ax.y0); ctx.clip();
+  const sp = drawPoints(ctx, ax.X, ax.Y, mu, S.OH, hits.B, ax);
+  if (A.idx.length > 10) {
+    const fit = A.sigAt(a);
+    const lo2 = Math.min(...inA), hi2 = Math.max(...inA);
+    const pts = []; for (let k = 0; k <= 60; k++) { const x = lo2 + (hi2 - lo2) * k / 60; pts.push([x, fit.f(x)]); }
+    haloLine(ctx, pts, ax.X, ax.Y, C.oiii, 1.8);
+    note(ctx, `scatter ${fit.std.toFixed(3)} dex`, ax.x0 + 6, ax.y0 + 4, 'left');
+  }
+  ctx.restore();
+  drawRug(ctx, ax, hits.B, sp);
+  drawScan();
+}
+const scanAx = {};
+function drawScan() {
+  const { ctx, w, h } = setup($('cvScan'));
+  const sc = A.scan; const maxS = Math.max(0.01, ...sc.map(s => s[1])) * 1.12;
+  const minS = Math.max(0, Math.min(...sc.map(s => s[1])) * 0.85);
+  const ys = sc.map(s => s[1]);
+  const ax = axes(ctx, w, h, { xr: [0, 1.2], yr: [minS, maxS], yd: [Math.min(...ys), Math.max(...ys)], m: { l: AXL, r: 22, t: 6, b: 26 }, ny: 2, nx: 6 });
+  Object.assign(scanAx, ax);
+  ctx.font = `italic 13px ${C.serif}`; ctx.fillStyle = C.muted; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+  ctx.fillText('α', w - 1, ax.xb + 4);
+  ctx.save(); ctx.translate(11, (ax.y0 + ax.y1) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('σ (dex)', 0, 0); ctx.restore();
+  // literature ticks
+  ctx.strokeStyle = C.faint; ctx.lineWidth = 1;
+  for (const v of [0.32, 0.66]) { const x = Math.round(ax.X(v)) + 0.5; ctx.beginPath(); ctx.moveTo(x, ax.y0); ctx.lineTo(x, ax.y0 + 9); ctx.stroke(); }
+  ctx.beginPath(); sc.forEach(([a, s], k) => k ? ctx.lineTo(ax.X(a), ax.Y(s)) : ctx.moveTo(ax.X(a), ax.Y(s)));
+  ctx.strokeStyle = C.oiii; ctx.lineWidth = 1.5; ctx.stroke();
+  const a = currentAlpha();
+  const xa = Math.round(ax.X(a)) + 0.5;
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.setLineDash([1, 3]); ctx.beginPath(); ctx.moveTo(xa, ax.y0); ctx.lineTo(xa, ax.y1); ctx.stroke(); ctx.setLineDash([]);
+  const bx = ax.X(A.alphaBest), by = ax.Y(A.sigBest);
+  ctx.fillStyle = C.surface; ctx.beginPath(); ctx.arc(bx, by, 5.5, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = C.oiii; ctx.beginPath(); ctx.arc(bx, by, 3.5, 0, 6.2832); ctx.fill();
+}
+
+// ---------------------------------------------------------------- figure C: residuals
+function drawC() {
+  const { ctx, w, h } = setup($('cvC'));
+  const dS = A.dS, dZ = A.dZ;
+  const sx = dS.length ? Math.max(0.3, pct(dS.map(Math.abs), 0.98) * 1.25) : 0.5;
+  const sy = dZ.length ? Math.max(0.08, pct(dZ.map(Math.abs), 0.98) * 1.3) : 0.2;
+  const ax = axes(ctx, w, h, { xr: [-sx, sx], yr: [-sy, sy], rug: true, m: { l: AXL + 8 }, xlabel: 'Δ log SFR at fixed mass', ylabel: 'Δ 12 + log(O/H)' });
+  ctx.save(); ctx.beginPath(); ctx.rect(ax.x0, ax.y0, ax.x1 - ax.x0, ax.y1 - ax.y0); ctx.clip();
+  ctx.strokeStyle = C.rule; ctx.lineWidth = 1; ctx.beginPath();
+  ctx.moveTo(Math.round(ax.X(0)) + 0.5, ax.y0); ctx.lineTo(Math.round(ax.X(0)) + 0.5, ax.y1); ctx.moveTo(ax.x0, Math.round(ax.Y(0)) + 0.5); ctx.lineTo(ax.x1, Math.round(ax.Y(0)) + 0.5); ctx.stroke();
+  const pts = [];
+  for (let k = 0; k < dS.length; k++) {
+    const x = ax.X(dS[k]), y = ax.Y(dZ[k]);
+    ctx.fillStyle = divColor(dS[k], 0.82);
+    ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 6.2832); ctx.fill();
+    if (x > ax.x0 && x < ax.x1 && y > ax.y0 && y < ax.y1) pts.push([x, y]);
+  }
+  if (A.sdS > 0.01) {
+    haloLine(ctx, [[-sx, -sx * A.slope], [sx, sx * A.slope]], ax.X, ax.Y, C.oiii, 1.8);
+    note(ctx, `slope ${minus(A.slope.toFixed(2))}`, ax.x1 - 6, ax.y0 + 4, 'right');
+  }
+  ctx.restore();
+  drawRug(ctx, ax, pts, null);
+}
+
+// ---------------------------------------------------------------- figure D: one galaxy
+const dAx = {}, dAx2 = {};
+function drawD() { drawLife('cvD', dAx); drawLife('cvD2', dAx2); }
+function drawLife(id, store) {
+  const { ctx, w, h } = setup($(id));
+  if (!H) return;
+  let i0 = 0; while (i0 < H.n - 1 && H.Ms[i0] < 1e6) i0++;
+  const t0 = H.t[i0], t1 = H.t[H.n - 1];
+  const gap = 22, mb = 46, mt = 22;
+  const hTop = (h - mt - mb - gap) * 0.55;
+  // top: rates
+  let lo = Infinity, hi = -Infinity;
+  for (let i = i0; i < H.n; i++) { for (const v of [H.phi[i], H.sfr[i], H.smoothSfr[i]]) { const l = Math.log10(v); if (isFinite(l)) { lo = Math.min(lo, l); hi = Math.max(hi, l); } } }
+  if (!isFinite(lo)) { lo = -2; hi = 1; }
+  lo = Math.max(lo, hi - 4.5);
+  const pad = 0.15;
+  const top = axes(ctx, w, mt + hTop + 0.5, { xr: [t0, t1], yr: [lo - pad, hi + pad], yd: [lo, hi], m: { l: AXL, r: 8, t: mt, b: 0 }, noX: true, ny: 4, ylabel: 'log rate' });
+  const botH = h;
+  let zlo = Infinity, zhi = -Infinity;
+  const ohOf = Z => Model.OH_SUN + Math.log10(Z);
+  for (let i = i0; i < H.n; i++) { for (const v of [ohOf(H.Z[i]), ohOf(H.smoothZ[i])]) if (isFinite(v)) { zlo = Math.min(zlo, v); zhi = Math.max(zhi, v); } }
+  if (!isFinite(zlo)) { zlo = 7.5; zhi = 9; }
+  const zp = Math.max(0.05, (zhi - zlo) * 0.08);
+  const bot = axes(ctx, w, botH, { xr: [t0, t1], yr: [zlo - zp, zhi + zp], yd: [zlo, zhi], m: { l: AXL, r: 8, t: mt + hTop + gap, b: mb }, ny: 4, xlabel: 'cosmic time (Gyr)', ylabel: 'O/H' });
+  // redshift ticks along top
+  ctx.font = `400 10px ${C.mono}`; ctx.fillStyle = C.faint; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  for (const z of [6, 3, 2, 1, 0.5, 0.2, 0]) { const t = Model.tOfZ(z); if (t < t0 || t > t1 + 1e-6) continue; const x = top.X(t); ctx.fillText(z === 6 ? 'z = 6' : String(z), x, mt - 7); ctx.fillRect(Math.round(x), mt - 4, 1, 3); }
+  const line = (ax, arr, f, color, width, dash, alpha = 1) => {
+    ctx.save(); ctx.beginPath(); ctx.rect(ax.x0, ax.y0 - 2, ax.x1 - ax.x0, ax.y1 - ax.y0 + 4); ctx.clip();
+    ctx.beginPath(); let started = false;
+    for (let i = i0; i < H.n; i++) { const v = f(arr[i]); if (!isFinite(v)) continue; const x = ax.X(H.t[i]), y = ax.Y(v); if (started) ctx.lineTo(x, y); else { ctx.moveTo(x, y); started = true; } }
+    ctx.globalAlpha = alpha; ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.stroke(); ctx.restore();
+  };
+  line(top, H.phi, Math.log10, C.inflow, 1, null, 0.85);
+  line(top, H.smoothSfr, Math.log10, C.faint, 1.2, [3, 3]);
+  line(top, H.sfr, Math.log10, C.star, 1.8);
+  line(bot, H.smoothZ, ohOf, C.faint, 1.2, [3, 3]);
+  line(bot, H.Z, ohOf, C.oiii, 1.8);
+  Object.assign(store, { x0: top.x0, x1: top.x1, t0, t1, i0 });
+  // replay cursor
+  const k = Math.floor(replay.idx);
+  if (k >= i0 && k < H.n) {
+    const x = Math.round(top.X(H.t[k])) + 0.5;
+    ctx.strokeStyle = rgba('ink', 0.5); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, top.y0 - 4); ctx.lineTo(x, bot.y1); ctx.stroke();
+    for (const [yy, col] of [[top.Y(Math.log10(H.sfr[k])), C.star], [bot.Y(ohOf(H.Z[k])), C.oiii]]) {
+      ctx.fillStyle = C.surface; ctx.beginPath(); ctx.arc(x, yy, 5, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, yy, 3.2, 0, 6.2832); ctx.fill();
+    }
+  }
+}
+
+function drawAll() { if (!S) return; drawA(); drawB(); drawC(); drawD(); renderEquations(); }
+
+// ---------------------------------------------------------------- live equations
+const replay = { idx: 0 };
+const sgn = (v, d) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d);
+const sig3 = x => x >= 1e-3 && x < 1e4 ? String(Number(x.toPrecision(3))) : sci(x);
+const v = (s, cls) => `<span class="v ${cls || ''}">${s}</span>`;
+const PHI = v('Φ', 'c-in'), PSI = v('Ψ', 'c-sf'), ETA = v('η', 'c-w'), ZZ = v('Z', 'c-z');
+const MG = `${v('M')}<sub>gas</sub>`, MS = `${v('M')}<span class="g g-star"><span class="sr">⋆</span></span>`;
+const U = s => `<span class="u">${s}</span>`;
+const chunk = s => `<span class="ch">${s}</span>`;
+const n3 = x => { const a = Math.abs(x); if (a >= 100) return x.toFixed(0); if (a === 0) return '0'; if (a < 1e-3) return x.toExponential(1); return String(Number(x.toPrecision(3))); };
+function row(name, cls, sym, num, note) {
+  return `<div class="eqname"><i class="${cls}" aria-hidden="true"></i>${name}</div>
+    <div class="eqbody"><div class="sym">${sym}</div><div class="num">${num}</div><p class="note">${note}</p></div>`;
+}
+function renderEquations() {
+  if (!H) return;
+  const k = clamp(Math.round(replay.idx), 0, H.n - 1);
+  const R = Model.R;
+  const phi = H.phi[k], phiS = H.phiS[k], sfr = H.sfr[k], eta = H.eta[k], Mg = H.Mg[k], Ms = H.Ms[k], Z = H.Z[k];
+  const fbe = Model.FB * Model.EPS_IN, mdotH = phiS / fbe;
+  const dex = Math.log10(phi / phiS);
+  const L = 1 - R + eta;
+  const dMg = phi - L * sfr;
+  const tGas = p.tauDep / L;
+  const MgEq = phi * 1e9 * tGas;
+  const enrich = p.y * sfr, dilute = phi * (Z - p.Zin), windZ = (p.zeta - 1) * eta * Z * sfr;
+  const dZ = (enrich - dilute - windZ) / Mg * 1e9;
+  const sink = phi + (p.zeta - 1) * eta * sfr;
+  const Zstar = (p.y * sfr + p.Zin * phi) / sink;
+  const tZ = Mg / sink / 1e9;
+  const oh = Model.OH_SUN + Math.log10(Z);
+  const fgas = Mg / (Mg + Ms), ssfr = sfr / Ms * 1e9;
+  const yr = U('M<span class="g g-sun"><span class="sr">☉</span></span> yr<sup>−1</sup>');
+  const tStr = g => g < 1 ? `${Math.round(g * 1000)} Myr` : `${g.toFixed(1)} Gyr`;
+
+  $('state').innerHTML = `${MS} = ${sci(Ms)} M<span class="g g-sun"><span class="sr">☉</span></span>, ${MG} = ${sci(Mg)} M<span class="g g-sun"><span class="sr">☉</span></span>, ${ZZ} = ${Z.toFixed(2)} Z<span class="g g-sun"><span class="sr">☉</span></span>, so 12 + log(O/H) = ${oh.toFixed(2)}.`;
+
+  const inNote = dex > 0.03 ? `Gas is arriving ${Math.round((Math.pow(10, dex) - 1) * 100)}% faster than this halo’s average, so the galaxy is in a surge.`
+    : dex < -0.03 ? `Gas is arriving ${Math.round((1 - Math.pow(10, dex)) * 100)}% slower than this halo’s average, so the galaxy is in a drought.`
+    : 'Gas is arriving at close to this halo’s average rate.';
+  const ratio = Mg / MgEq;
+  const gasNote = `The reservoir holds ${ratio.toFixed(2)}× the gas that today’s inflow would sustain, so it is ${dMg >= 0 ? 'filling' : 'draining'} toward that level on a timescale of τ<sub>dep</sub>/(1 − <span class="v">R</span> + ${ETA}) = ${tStr(tGas)}.`;
+  const zNote = Math.abs(Zstar - Z) / Z < 0.01
+    ? `Enrichment and dilution are in balance, so ${ZZ} already sits at its target value, Z* = ${Zstar.toFixed(2)} Z<span class="g g-sun"><span class="sr">☉</span></span>.`
+    : `${enrich > dilute + windZ ? 'Enrichment by new stars outpaces dilution by inflow' : 'Dilution by inflow outpaces enrichment by new stars'}, so ${ZZ} is ${Zstar > Z ? 'rising' : 'falling'} toward its target value Z* = (${v('y')}${PSI} + ${ZZ}<sub>in</sub>${PHI}) / (${PHI} + (${v('ζ')} − 1)${ETA}${PSI}) = ${Zstar.toFixed(2)} Z<span class="g g-sun"><span class="sr">☉</span></span> on a timescale of ${tStr(tZ)}.`;
+
+  const html = [
+    row('Inflow', 'c-in',
+      `${PHI} = ${v('f')}<sub>b</sub>${v('ε')}<sub>in</sub> ${v('Ṁ')}<sub>h</sub> × 10<sup>${v('δ')}</sup>`,
+      `${chunk(`= ${fbe.toFixed(2)} × ${n3(mdotH)} ${yr}`)} ${chunk(`× 10<sup>${sgn(dex, 2)}</sup>`)} ${chunk(`= <b>${n3(phi)}</b> ${yr}`)}`,
+      inNote),
+    row('Star formation', 'c-sf',
+      `${PSI} = ${MG} / ${v('τ')}<sub>dep</sub>`,
+      `${chunk(`= ${sci(Mg)} M<span class="g g-sun"><span class="sr">☉</span></span> / ${p.tauDep.toFixed(p.tauDep < 1 ? 2 : 1)} Gyr`)} ${chunk(`= <b>${n3(sfr)}</b> ${yr}`)}`,
+      `The gas fraction is ${fgas.toFixed(2)} and the specific SFR is ${ssfr >= 0.1 ? ssfr.toFixed(2) : ssfr.toFixed(3)} Gyr<sup>−1</sup>.`),
+    row('Winds', 'c-w',
+      `${ETA} = ${v('η')}<sub>10</sub> (${MS} / 10<sup>10</sup> M<span class="g g-sun"><span class="sr">☉</span></span>)<sup>−${v('a')}</sup>`,
+      `${chunk(`= ${p.eta10.toFixed(1)} × (${sig3(Ms / 1e10)})<sup>−${p.aEta.toFixed(2)}</sup>`)} ${chunk(`= <b>${eta >= 10 ? eta.toFixed(1) : eta.toFixed(2)}</b>`)}`,
+      `For every solar mass of gas turned into stars, ${(1 - R).toFixed(1)} M<span class="g g-sun"><span class="sr">☉</span></span> stays locked in long-lived stars and ${eta >= 10 ? eta.toFixed(0) : eta.toFixed(2)} M<span class="g g-sun"><span class="sr">☉</span></span> more is blown out in winds.`),
+    row('Gas reservoir', 'c-g',
+      `d${MG}/d${v('t')} = ${PHI} − (1 − ${v('R')} + ${ETA}) ${PSI}`,
+      `${chunk(`= ${n3(phi)} − ${n3(L)} × ${n3(sfr)}`)} ${chunk(`= <b>${(dMg >= 0 ? '+' : '−') + n3(Math.abs(dMg))}</b> ${yr}`)}`,
+      gasNote),
+    row('Metallicity', 'c-z',
+      `d${ZZ}/d${v('t')} = [${v('y')}${PSI} − ${PHI}(${ZZ} − ${ZZ}<sub>in</sub>) − (${v('ζ')} − 1)${ETA}${ZZ}${PSI}] / ${MG}`,
+      `${chunk(`= [${n3(enrich)} − ${minus(n3(dilute))} − ${n3(windZ)}] ${U('Z<span class="g g-sun"><span class="sr">☉</span></span> M<span class="g g-sun"><span class="sr">☉</span></span> yr<sup>−1</sup>')}`)} ${chunk(`/ ${sci(Mg)} M<span class="g g-sun"><span class="sr">☉</span></span>`)} ${chunk(`= <b>${(dZ >= 0 ? '+' : '−') + n3(Math.abs(dZ))}</b> ${U('Z<span class="g g-sun"><span class="sr">☉</span></span> Gyr<sup>−1</sup>')}`)}`,
+      zNote),
+  ].join('');
+  $('eqs').innerHTML = html;
+
+  $('clock').textContent = `t = ${H.t[k].toFixed(1)} Gyr, z = ${H.z[k] < 0.005 ? '0.00' : H.z[k].toFixed(2)}`;
+  const sc = $('scrub'); sc.value = Math.round(1000 * k / Math.max(1, H.n - 1)); paintRange(sc);
+  sc.setAttribute('aria-valuetext', $('clock').textContent);
+}
+
+// ---------------------------------------------------------------- interaction
+function nearest(store, x, y) {
+  let best = null, bd = 26 * 26;
+  for (const [px, py, i] of store) { const d = (px - x) ** 2 + (py - y) ** 2; if (d < bd) { bd = d; best = i; } }
+  return best;
+}
+function bindPick(cvId, key) {
+  const cv = $(cvId);
+  cv.addEventListener('click', e => {
+    const r = cv.getBoundingClientRect();
+    const i = nearest(hits[key], e.clientX - r.left, e.clientY - r.top);
+    if (i !== null && i !== sel) selectGalaxy(i);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    const r = cv.getBoundingClientRect();
+    cv.style.cursor = nearest(hits[key], e.clientX - r.left, e.clientY - r.top) !== null ? 'pointer' : 'default';
+  });
+}
+function bindScan() {
+  const cv = $('cvScan'); let down = false;
+  const setFrom = e => {
+    const r = cv.getBoundingClientRect(); const x = e.clientX - r.left;
+    const a = clamp((x - scanAx.x0) / (scanAx.x1 - scanAx.x0) * 1.2, 0, 1.2);
+    alphaUser = Math.round(a * 100) / 100; drawB();
+  };
+  cv.addEventListener('pointerdown', e => { down = true; cv.setPointerCapture(e.pointerId); setFrom(e); });
+  cv.addEventListener('pointermove', e => { if (down) setFrom(e); });
+  cv.addEventListener('pointerup', () => { down = false; });
+  cv.addEventListener('pointercancel', () => { down = false; });
+}
+
+// ---------------------------------------------------------------- page chrome
+let closeMenu = () => {};
+function initChrome() {
+  const root = document.documentElement;
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : mq.matches;
+  const themeBtn = $('themeBtn');
+  const labelTheme = () => themeBtn.setAttribute('aria-label', isDark() ? 'Switch to light theme' : 'Switch to dark theme');
+  themeBtn.addEventListener('click', () => {
+    const t = isDark() ? 'light' : 'dark';
+    root.dataset.theme = t;
+    try { localStorage.setItem('gr-theme', t); } catch (e) {}
+    labelTheme();
+  });
+  mq.addEventListener('change', labelTheme); labelTheme();
+
+  const btn = $('menuBtn'), menu = $('menu'), page = $('page');
+  const setMenu = open => {
+    btn.setAttribute('aria-expanded', String(open));
+    btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    menu.classList.toggle('open', open);
+    menu.inert = !open; menu.setAttribute('aria-hidden', String(!open));
+    page.inert = open;
+    root.style.overflow = open ? 'hidden' : '';
+    if (open) setTimeout(() => menu.querySelector('a').focus({ preventScroll: true }), 300);
+    else if (menu.contains(document.activeElement)) btn.focus({ preventScroll: true });
+  };
+  closeMenu = () => setMenu(false);
+  btn.addEventListener('click', () => setMenu(btn.getAttribute('aria-expanded') !== 'true'));
+  menu.querySelectorAll('a').forEach(a => a.addEventListener('click', closeMenu));
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (menu.classList.contains('open')) closeMenu(); else closeTips();
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('.info')) closeTips(); });
+
+  const els = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(entries => {
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
+    els.forEach(el => io.observe(el));
+    const links = document.querySelectorAll('.island-links a');
+    const spy = new IntersectionObserver(entries => {
+      for (const e of entries) if (e.isIntersecting) links.forEach(a => a.setAttribute('aria-current', String(a.hash === '#' + e.target.dataset.nav)));
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    document.querySelectorAll('[data-nav]').forEach(s => spy.observe(s));
+  } else els.forEach(el => el.classList.add('in'));
+  requestAnimationFrame(() => root.classList.add('ready'));
+}
+
+function bindReplay(id, ax) {
+  const cv = $(id); let down = false;
+  const setFrom = e => {
+    if (!H || !ax.x1) return;
+    const r = cv.getBoundingClientRect();
+    const t = ax.t0 + clamp((e.clientX - r.left - ax.x0) / (ax.x1 - ax.x0), 0, 1) * (ax.t1 - ax.t0);
+    const dt = H.t[1] - H.t[0];
+    replay.idx = clamp(Math.round((t - H.t[0]) / dt), ax.i0, H.n - 1);
+    drawD(); renderEquations();
+  };
+  cv.addEventListener('pointerdown', e => { down = true; cv.setPointerCapture(e.pointerId); setFrom(e); });
+  cv.addEventListener('pointermove', e => { if (down) setFrom(e); });
+  cv.addEventListener('pointerup', () => { down = false; });
+  cv.addEventListener('pointercancel', () => { down = false; });
+}
+
+function init() {
+  readColors();
+  buildControls();
+  $('alpha').addEventListener('input', e => { alphaUser = +e.target.value; drawB(); });
+  $('alphaBest').addEventListener('click', () => { alphaUser = null; drawB(); });
+  $('showObs').addEventListener('change', drawA);
+  $('scrub').addEventListener('input', e => {
+    if (!H) return;
+    replay.idx = Math.round(+e.target.value / 1000 * (H.n - 1));
+    drawD(); renderEquations();
+  });
+  bindPick('cvA', 'A'); bindPick('cvB', 'B'); bindScan(); bindReplay('cvD', dAx); bindReplay('cvD2', dAx2);
+  recompute();
+  initChrome();
+  const ro = new ResizeObserver(() => drawAll());
+  ['cvA', 'cvB', 'cvC', 'cvD', 'cvD2'].forEach(id => ro.observe($(id)));
+  const retheme = () => { readColors(); drawAll(); };
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
+  new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
+}
+init();
+})();
+</script>
+</body>
+</html>
