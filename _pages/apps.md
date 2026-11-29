@@ -88,6 +88,17 @@ author_profile: true
     </div>
   </div>
 
+  <div class="app-card">
+    <a class="app-shot" href="/apps/alpenball/">
+      <img src="/images/apps/alpenball.jpg" alt="Alpenball 3883 pinball game" loading="lazy">
+    </a>
+    <div class="app-body">
+      <h3><a href="/apps/alpenball/">Alpenball 3883</a></h3>
+      <span class="app-url">jwuphysics.github.io/apps/alpenball</span>
+      <p class="app-blurb">A Klein Matterhorn, ski themed pinball game.</p>
+    </div>
+  </div>
+
 </div>
 
 
@@ -111,6 +122,10 @@ author_profile: true
   <li>
     <a class="app-name" href="/apps/md-deck/">md deck</a>
     <span class="app-blurb">Turns markdown into a slide deck.</span>
+  </li>
+  <li>
+    <a class="app-name" href="https://pgre-practice.github.io/">PGRE Practice</a>
+    <span class="app-blurb">Practice problems for the Physics GRE.</span>
   </li>
   <li>
     <a class="app-name" href="/apps/tasto/">Tasto</a>
