@@ -67,6 +67,17 @@ author_profile: true
 <div class="apps-featured" markdown="0">
 
   <div class="app-card">
+    <a class="app-shot" href="/galaxy-embedding-grid/">
+      <img src="/images/apps/galaxy-embedding-grid.jpg" alt="Galaxy Embedding Grid: 10,000 HSC galaxies arranged on a grid by AstroPT embeddings" loading="lazy">
+    </a>
+    <div class="app-body">
+      <h3><a href="/galaxy-embedding-grid/">Galaxy Embedding Grid</a></h3>
+      <span class="app-url">jwuphysics.github.io/galaxy-embedding-grid</span>
+      <p class="app-blurb">Thousands of Euclid and HSC galaxies, arranged on a grid by neural network embeddings.</p>
+    </div>
+  </div>
+
+  <div class="app-card">
     <a class="app-shot" href="https://galaxy-manifold.github.io/">
       <img src="/images/apps/galaxy-manifold.jpg" alt="Galaxy Manifold" loading="lazy">
     </a>
